@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hexToRgb, luminance } from '../lib/color'
-import { MAP, MOON_DIR, MOON_DISC_DIR, MOONLIT, THEME } from './theme'
+import { MAP, MOON_DIR, MOON_DISC_DIR, MOONLIT, THEME, TRAIN } from './theme'
 
 const deg = (rad: number) => (rad * 180) / Math.PI
 
@@ -64,5 +64,21 @@ describe('paleta del mapa', () => {
   it('la tierra se lee: más clara que el mar y que la tierra de la noche original', () => {
     expect(luminance(MAP.land)).toBeGreaterThan(luminance(MAP.sea))
     expect(luminance(MAP.land)).toBeGreaterThan(luminance('#1b2440'))
+  })
+})
+
+describe('paleta del tren', () => {
+  it('cuerpo blanco pero sin pasarse (sin emisivo, el bloom no lo enciende)', () => {
+    expect(luminance(TRAIN.body)).toBeLessThanOrEqual(0.9)
+    expect(luminance(TRAIN.body)).toBeGreaterThan(luminance(MOONLIT.horizon))
+  })
+  it('banda de ventanas fría y oscura; franja = color de señal', () => {
+    const [r, , b] = hexToRgb(TRAIN.band)
+    expect(b).toBeGreaterThan(r)
+    expect(luminance(TRAIN.band)).toBeLessThan(0.15)
+    expect(TRAIN.stripe).toBe(THEME.signal)
+  })
+  it('solo brillan ventanas, cola y chispa: colores > 1', () => {
+    for (const c of [TRAIN.window, TRAIN.tail, TRAIN.spark]) expect(Math.max(...c)).toBeGreaterThan(1)
   })
 })

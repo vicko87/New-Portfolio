@@ -89,3 +89,21 @@ export const THEME = {
   lamp: '#ffb547',
   signal: '#ff5a4e',
 }
+
+/**
+ * Paleta del tren de alta velocidad. El cuerpo es blanco pero NO emisivo: lo que ve el bloom es
+ * albedo × luz, y con la luna y la hemisférica actuales se queda lejos del umbral (0.85). Solo
+ * brillan de verdad (color > 1, sin tone mapping) las ventanas, las luces de cola y la chispa.
+ */
+export const TRAIN = {
+  body: '#dde2ec',
+  roof: '#c6cdd9',
+  /** Banda oscura de ventanas, con un brillo azul suave (emissive) como en la maqueta. */
+  band: '#101a33',
+  bandGlow: '#5f8dff',
+  skirt: '#242a39',
+  stripe: THEME.signal,
+  window: [2.6, 2.2, 1.6] as [number, number, number],
+  tail: [5, 0.6, 0.5] as [number, number, number],
+  spark: [2, 3.5, 9] as [number, number, number],
+}
