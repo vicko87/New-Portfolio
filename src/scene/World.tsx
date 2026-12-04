@@ -8,6 +8,7 @@ import { CameraRig } from './CameraRig'
 import { Track } from './props/Track'
 import { Train } from './props/Train'
 import { MapGround } from './props/MapGround'
+import { SkyDome } from './props/SkyDome'
 import { CityBeacons } from './props/CityBeacons'
 import { Stations } from './chapters/Stations'
 import { Effects, postprocessingEnabled } from './Effects'
@@ -71,8 +72,9 @@ function World({ onFallback, onReady }: WorldProps) {
         gl={{ antialias: false, powerPreference: 'high-performance' }}
       >
         <color attach="background" args={[THEME.sky]} />
-        {/* La niebla del color del cielo esconde el final del mundo y da profundidad. */}
+        {/* La niebla del color del horizonte esconde el final del mundo y da profundidad. */}
         <fog attach="fog" args={[THEME.sky, 45, 175]} />
+        <SkyDome />
 
         <PerfGuard onFallback={onFallback} />
         <ReadySignal onReady={onReady} />

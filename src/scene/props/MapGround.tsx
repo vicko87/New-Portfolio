@@ -56,11 +56,23 @@ export function MapGround() {
   useEffect(() => () => texture.dispose(), [texture])
 
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.02, minZ + height / 2]}>
-      <planeGeometry args={[width, height]} />
-      {/* emissiveMap = el propio mapa: se lee aunque sea de noche; las farolas suman luz encima. */}
-      <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.6} roughness={1} />
-    </mesh>
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.02, minZ + height / 2]}>
+        <planeGeometry args={[width, height]} />
+        {/* emissiveMap = el propio mapa: se lee aunque sea de noche; las farolas suman luz encima. */}
+        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.6} roughness={1} />
+      </mesh>
+      {/*
+        Suelo base: un plano enorme del color de la tierra, justo debajo del mapa.
+        Con la niebla ámbar del atardecer el borde del mapa se vería (al salir de Moscú la
+        cámara está a ~14 unidades del borde este). Este plano continúa el color hasta que
+        la niebla lo funde con el horizonte. No es terreno (sin relieve): un draw call.
+      */}
+      <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.06, minZ + height / 2]}>
+        <planeGeometry args={[6000, 6000]} />
+        <meshStandardMaterial color={C.land} roughness={1} />
+      </mesh>
+    </group>
   )
 }
 
