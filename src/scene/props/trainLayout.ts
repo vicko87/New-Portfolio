@@ -29,3 +29,23 @@ export const LAYOUT: { kind: CarKind; back: number }[] = [
   { kind: 'coach', back: 5.95 },
   { kind: 'tail', back: 11.9 },
 ]
+
+/** Punto en el plano vertical del vagón: altura `y` y posición `z` a lo largo del tren. */
+export type YZ = { y: number; z: number }
+
+/**
+ * Pose de una barra (caja larga en su eje Y) que une dos puntos del plano (y, z): centro, largo y
+ * giro en X. Por qué en Y y no en Z: en three.js, girar `a` radianes alrededor de X lleva el
+ * extremo +Y de la caja a (0, cos a, sin a)·largo/2, así que con a = atan2(dz, dy) los extremos
+ * caen exactamente en `from` y `to`. Una caja larga en Z con ese mismo giro sale perpendicular
+ * (fue el primer error del pantógrafo; el test lo fija).
+ */
+export function armPose(from: YZ, to: YZ): { center: [number, number, number]; length: number; rotationX: number } {
+  const dy = to.y - from.y
+  const dz = to.z - from.z
+  return {
+    center: [0, (from.y + to.y) / 2, (from.z + to.z) / 2],
+    length: Math.hypot(dy, dz),
+    rotationX: Math.atan2(dz, dy),
+  }
+}

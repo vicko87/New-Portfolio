@@ -16,7 +16,7 @@ import {
 } from 'three'
 import { THEME, TRAIN } from '../theme'
 import { frameAt, offsetToTrack, trackLength } from '../track'
-import { CAR, LAYOUT } from './trainLayout'
+import { armPose, CAR, LAYOUT, type YZ } from './trainLayout'
 import { shellGeometry } from './trainShell'
 import { sparkScale } from './trainSpark'
 
@@ -308,13 +308,12 @@ const PANTO = {
   top: { y: 3.5, z: -2.0 },
 }
 
-/** Brazo fino entre dos puntos del plano (y, z): se centra, se mide y se gira en X para unirlos. */
-function Arm({ from, to }: { from: { y: number; z: number }; to: { y: number; z: number } }) {
-  const dy = to.y - from.y
-  const dz = to.z - from.z
+/** Brazo fino entre dos puntos del plano (y, z): caja larga en Y con la pose de `armPose` (testeada). */
+function Arm({ from, to }: { from: YZ; to: YZ }) {
+  const { center, length, rotationX } = armPose(from, to)
   return (
-    <mesh position={[0, (from.y + to.y) / 2, (from.z + to.z) / 2]} rotation-x={Math.atan2(dz, dy)} material={metalMat}>
-      <boxGeometry args={[0.05, 0.05, Math.hypot(dy, dz)]} />
+    <mesh position={center} rotation-x={rotationX} material={metalMat}>
+      <boxGeometry args={[0.05, length, 0.05]} />
     </mesh>
   )
 }
