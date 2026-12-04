@@ -1,7 +1,7 @@
-import { useMemo, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useScroll } from '@react-three/drei'
-import { AdditiveBlending, Group, Object3D, Vector3 } from 'three'
+import { AdditiveBlending, Group, InstancedMesh, Object3D, Vector3 } from 'three'
 import { THEME } from '../theme'
 import { frameAt, offsetToTrack, trackLength } from '../track'
 
@@ -49,19 +49,63 @@ const BODY = '#1d2742'
 const ROOF = '#2a3556'
 const STRIPE = THEME.signal
 
+/**
+ * Coloca N copias de una pieza en un InstancedMesh: la GPU las dibuja todas en UNA
+ * llamada (draw call) en vez de una por pieza. Solo cambia la matriz (posición/giro)
+ * de cada copia. Medido: el tren pasó de 45 draw calls a 18.
+ */
+function useInstances(ref: RefObject<InstancedMesh | null>, place: (dummy: Object3D, i: number) => void, count: number) {
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    const dummy = new Object3D()
+    for (let i = 0; i < count; i++) {
+      dummy.position.set(0, 0, 0)
+      dummy.rotation.set(0, 0, 0)
+      place(dummy, i)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+    // El culling usa la esfera que envuelve a TODAS las copias (no solo la pieza base).
+    mesh.computeBoundingSphere()
+  }, [ref, place, count])
+}
+
+const WHEEL_X = [-0.75, 0.75]
+
 function Wheels({ length }: { length: number }) {
-  const zs = [-length / 2 + 0.8, length / 2 - 0.8]
+  const ref = useRef<InstancedMesh>(null)
+  const place = useCallback(
+    (d: Object3D, i: number) => {
+      const z = i < 2 ? -length / 2 + 0.8 : length / 2 - 0.8
+      d.position.set(WHEEL_X[i % 2], 0.42, z)
+      d.rotation.z = Math.PI / 2
+    },
+    [length],
+  )
+  useInstances(ref, place, 4)
   return (
-    <>
-      {zs.flatMap((z) =>
-        [-0.75, 0.75].map((x) => (
-          <mesh key={`${z}${x}`} position={[x, 0.42, z]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.42, 0.42, 0.22, 16]} />
-            <meshStandardMaterial color="#0d111c" metalness={0.8} roughness={0.4} />
-          </mesh>
-        )),
-      )}
-    </>
+    <instancedMesh ref={ref} args={[undefined, undefined, 4]}>
+      <cylinderGeometry args={[0.42, 0.42, 0.22, 16]} />
+      <meshStandardMaterial color="#0d111c" metalness={0.8} roughness={0.4} />
+    </instancedMesh>
+  )
+}
+
+const WINDOW_Z = [-1.6, -0.8, 0, 0.8, 1.6]
+const WINDOW_X = [-0.96, 0.96]
+const placeWindow = (d: Object3D, i: number) => d.position.set(WINDOW_X[i % 2], 1.6, WINDOW_Z[Math.floor(i / 2)])
+
+/** Las 10 ventanas iluminadas de un coche, en un solo draw call. */
+function Windows() {
+  const ref = useRef<InstancedMesh>(null)
+  useInstances(ref, placeWindow, WINDOW_Z.length * WINDOW_X.length)
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, WINDOW_Z.length * WINDOW_X.length]}>
+      <boxGeometry args={[0.04, 0.5, 0.55]} />
+      <meshBasicMaterial color={[3, 1.9, 0.8]} toneMapped={false} />
+    </instancedMesh>
   )
 }
 
@@ -117,7 +161,6 @@ function Locomotive() {
 }
 
 function Coach() {
-  const windows = [-1.6, -0.8, 0, 0.8, 1.6]
   return (
     <group>
       <mesh position={[0, 1.35, 0]}>
@@ -133,14 +176,7 @@ function Coach() {
         <meshStandardMaterial color={STRIPE} emissive={STRIPE} emissiveIntensity={0.4} />
       </mesh>
       {/* Ventanas iluminadas a ambos lados */}
-      {windows.flatMap((z) =>
-        [-0.96, 0.96].map((x) => (
-          <mesh key={`${z}${x}`} position={[x, 1.6, z]}>
-            <boxGeometry args={[0.04, 0.5, 0.55]} />
-            <meshBasicMaterial color={[3, 1.9, 0.8]} toneMapped={false} />
-          </mesh>
-        )),
-      )}
+      <Windows />
       <Wheels length={4.6} />
     </group>
   )

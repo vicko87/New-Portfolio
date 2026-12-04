@@ -1,7 +1,7 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Float, Sparkles } from '@react-three/drei'
-import { AdditiveBlending, CanvasTexture, Group, Mesh, SRGBColorSpace } from 'three'
+import { AdditiveBlending, CanvasTexture, Group, Mesh, SRGBColorSpace, type Vector3 } from 'three'
 import { projects, stops } from '../../content'
 import { THEME } from '../theme'
 import { frameAt, stationU } from '../track'
@@ -42,12 +42,38 @@ export function Stations() {
     <group>
       {placements.map(({ pos, facing }, i) => (
         <group key={stops[i].id} position={pos} ref={(g) => g?.lookAt(facing.x, pos.y, facing.z)}>
-          <Platform color={stops[i].color} title={stops[i].short} subtitle={signSubtitle(i)} />
-          {scenes[i]}
+          {/*
+            UNA sola luz real por estación, y SIEMPRE en la escena (fuera de <Culled>):
+            si una luz desaparece cambia el número de luces y three.js recompila todos
+            los shaders a mitad del viaje (parón). Las farolas solo "parecen" luz
+            (emisivas + bloom): 2 luces por estación (12 en total) hundían los FPS.
+          */}
+          <pointLight position={[0, 5, 3]} color={THEME.lamp} intensity={60} distance={20} />
+          <Culled center={pos}>
+            <Platform color={stops[i].color} title={stops[i].short} subtitle={signSubtitle(i)} />
+            {scenes[i]}
+          </Culled>
         </group>
       ))}
     </group>
   )
+}
+
+/** La niebla es total a 175 unidades: más lejos no se ve nada, pero la GPU lo dibujaría igual. */
+const CULL_DISTANCE = 190
+
+/**
+ * Oculta sus hijos cuando la cámara está lejos (ya los tapa la niebla).
+ * Ahorra decenas de draw calls por frame: desde Moscú, Barcelona y sus 3 estaciones
+ * caen dentro del campo de visión a 700 unidades y se dibujaban enteras.
+ * Al montar todo está visible: así Precompile (World.tsx) compila también sus shaders.
+ */
+function Culled({ center, children }: { center: Vector3; children: ReactNode }) {
+  const group = useRef<Group>(null!)
+  useFrame(({ camera }) => {
+    group.current.visible = camera.position.distanceTo(center) < CULL_DISTANCE
+  })
+  return <group ref={group}>{children}</group>
 }
 
 function signSubtitle(i: number) {
@@ -71,12 +97,6 @@ function Platform({ color, title, subtitle }: { color: string; title: string; su
       </mesh>
       <Lamp position={[-5.5, 0, 2.6]} />
       <Lamp position={[5.5, 0, 2.6]} />
-      {/*
-        UNA sola luz real por estación. Las farolas solo "parecen" luz (emisivas + bloom):
-        cada pointLight se calcula en cada píxel de cada material, así que 2 por estación
-        (12 en total) hundían los FPS.
-      */}
-      <pointLight position={[0, 5, 3]} color={THEME.lamp} intensity={60} distance={20} />
       {/* Cartel colgado, girado hacia el tren que llega */}
       <group position={[0, 0, 2.4]} rotation-y={-0.55}>
         <mesh position={[-2.4, 2.1, 0]}>

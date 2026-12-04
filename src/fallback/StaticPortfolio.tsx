@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { profile, projects, skills, stops } from '../content'
-import { hasWebGL } from '../lib/capabilities'
+import { is3dForced } from '../lib/capabilities'
 import { ProjectCard } from './ProjectCard'
 
 /**
@@ -28,7 +28,8 @@ export function StaticPortfolio() {
         </p>
         <p className="mt-2 text-dim">{profile.status}</p>
         <p className="mt-6 max-w-2xl text-ink/90">{profile.summary}</p>
-        {hasWebGL() && (
+        {/* Si ya se pidió el 3D (?view=3d) y aun así estamos aquí, es que no funciona: no lo ofrecemos. */}
+        {!is3dForced() && (
           <a href="?view=3d" className="hud-label mt-6 inline-block hover:text-lamp">
             → Take the 3D train journey
           </a>

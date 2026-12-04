@@ -11,7 +11,15 @@ import { curve } from '../track'
  * Ventajas: 0 KB de imágenes que descargar y todo sale de los mismos datos que el minimapa.
  */
 
-const TEX_WIDTH = 3584
+/**
+ * Ancho de la textura en píxeles. 2048 y no más: a 3584 el mapa ocupaba 38 MB de
+ * memoria de GPU (51 MB con mipmaps), dos tercios de todas las texturas de la escena;
+ * a 2048 son 12,6 MB. Las letras se dibujan en unidades del mundo (ctx.scale), así que
+ * escalan solas; de cerca se ven un poco menos nítidas, de lejos igual.
+ */
+const TEX_WIDTH = 2048
+/** 16× (el máximo) multiplica el coste de leer la textura; 8× ya mantiene legibles las letras. */
+const MAX_ANISOTROPY = 8
 const C = {
   land: '#1b2440',
   sea: '#070b16',
@@ -41,7 +49,7 @@ export function MapGround() {
     tex.colorSpace = SRGBColorSpace
     // Filtrado anisotrópico: el suelo se ve muy inclinado desde la cámara; sin esto
     // las letras del mapa se emborronan a media distancia.
-    tex.anisotropy = gl.capabilities.getMaxAnisotropy()
+    tex.anisotropy = Math.min(MAX_ANISOTROPY, gl.capabilities.getMaxAnisotropy())
     return tex
   }, [gl, width, height])
 

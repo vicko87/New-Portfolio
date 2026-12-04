@@ -14,9 +14,11 @@ import { UnsignedByteType } from 'three'
  *
  * Cuesta GPU: si al arrancar el 3D va muy lento, se pasa a la versión simple (PerfGuard en World.tsx).
  */
+/** ?fx=0 desactiva el postprocesado (útil para depurar o comparar rendimiento). */
+export const postprocessingEnabled = () => new URLSearchParams(window.location.search).get('fx') !== '0'
+
 export function Effects() {
-  // ?fx=0 desactiva el postprocesado (útil para depurar o comparar rendimiento).
-  if (new URLSearchParams(window.location.search).get('fx') === '0') return null
+  if (!postprocessingEnabled()) return null
   return (
     <EffectComposer multisampling={0} frameBufferType={UnsignedByteType}>
       <Bloom luminanceThreshold={0.85} luminanceSmoothing={0.15} intensity={1.2} />
