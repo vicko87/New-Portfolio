@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
-/* Paleta "tren nocturno": cielo azul noche, luz de farola ámbar, señal roja. */
+/*
+ * Paleta "tren al atardecer": paneles índigo-ciruela (a juego con lo alto del cielo),
+ * texto crema, luz de farola ámbar, señal roja. Los colores de la escena 3D están en
+ * src/scene/theme.ts; el contraste de estos lo comprueba src/hud/palette.test.ts.
+ */
 @theme {
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-night: #070b16;
+  --color-night: #14101f;
   --color-ink: #ece6d8;
-  --color-dim: #8d93a6;
+  --color-dim: #9d95a9;
   --color-lamp: #ffb547;
   --color-signal: #ff5a4e;
 }
@@ -42,6 +46,15 @@ html.mode-three body {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+/* Sombra leve: los textos del HUD flotan sobre el cielo claro del atardecer, sin fondo. */
+.hud-label,
+.hud-value {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+/* …salvo el texto oscuro del botón ámbar de reclutadores, que ya tiene fondo. */
+.hud-value.text-night {
+  text-shadow: none;
 }
 
 /*
