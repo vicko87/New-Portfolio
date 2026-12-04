@@ -1,0 +1,26 @@
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
+import { UnsignedByteType } from 'three'
+
+/**
+ * Postprocesado (se aplica a la imagen ya renderizada):
+ *  - Bloom: hace resplandecer lo más brillante (faros, neones, ventanas, farolas).
+ *  - Vignette: oscurece las esquinas y centra la mirada.
+ *
+ * frameBufferType = UnsignedByteType (8 bits por canal, no HDR) a propósito:
+ * con el búfer HDR por defecto, algunos píxeles del tren llegaban a valores infinitos/NaN
+ * y el desenfoque del bloom los esparcía por TODA la pantalla → pantalla negra
+ * intermitente. En 8 bits esos valores no pueden existir. Lo encontramos probando
+ * efecto a efecto y ocultando objetos de la escena uno a uno.
+ *
+ * Cuesta GPU: si al arrancar el 3D va muy lento, se pasa a la versión simple (PerfGuard en World.tsx).
+ */
+export function Effects() {
+  // ?fx=0 desactiva el postprocesado (útil para depurar o comparar rendimiento).
+  if (new URLSearchParams(window.location.search).get('fx') === '0') return null
+  return (
+    <EffectComposer multisampling={0} frameBufferType={UnsignedByteType}>
+      <Bloom luminanceThreshold={0.85} luminanceSmoothing={0.15} intensity={1.2} />
+      <Vignette offset={0.25} darkness={0.7} />
+    </EffectComposer>
+  )
+}
