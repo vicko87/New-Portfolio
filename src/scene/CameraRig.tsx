@@ -6,16 +6,21 @@ import { easing } from 'maath'
 import { journey } from '../store'
 import { nearestStop } from '../lib/route'
 import { frameAt, offsetToTrack, stationU, trackLength } from './track'
+import { speedFactor, sway, type Sway } from './cameraMath'
 
 /**
  * Cámara detrás, por encima y un poco a la derecha del tren, mirando por delante.
  * Desplazada a la derecha: el tren queda abajo-derecha y las estaciones (a la izquierda
  * de la vía) quedan despejadas en la mitad izquierda de la pantalla.
+ * Baja y cercana (plano "de cine") durante el viaje; al parar en una estación sube y se
+ * retrasa un poco (STATION_*) para que entren el andén y la escena enteros.
  */
-const CAM_BACK = 18
-const CAM_HEIGHT = 10
-const CAM_RIGHT = 3
+const CAM_BACK = 15
+const CAM_HEIGHT = 7.5
+const CAM_RIGHT = 3.5
 const LOOK_AHEAD = 22
+const STATION_LIFT = 3
+const STATION_BACK = 3
 /** Convierte "unidades de vía por segundo" en km/h para el HUD (valor decorativo). */
 const KMH_PER_UNIT = 1.5
 const MAX_KMH = 320
@@ -37,6 +42,9 @@ export function CameraRig() {
   const desired = useMemo(() => new Vector3(), [])
   const lookTarget = useMemo(() => new Vector3(), [])
   const look = useRef(new Vector3())
+  /** Posición amortiguada de la cámara, SIN el balanceo (ver useFrame). */
+  const basePos = useRef(new Vector3(110, 14, -24))
+  const swayOut = useMemo<Sway>(() => ({ y: 0, x: 0, roll: 0 }), [])
   const lastU = useRef(0)
   const speed = useRef(0)
 
@@ -69,20 +77,36 @@ export function CameraRig() {
     const offset = scroll.offset
     const u = offsetToTrack(offset)
     frameAt(u, f)
+    const near = nearestStop(offset)
+    // En estación (= panel de texto abierto) la cámara sube y se retrasa; damp3 suaviza el cambio.
+    const lift = near.atStation ? 1 : 0
 
-    desired.copy(f.p).addScaledVector(f.tan, -CAM_BACK).addScaledVector(f.left, -CAM_RIGHT)
-    desired.y += CAM_HEIGHT
+    desired
+      .copy(f.p)
+      .addScaledVector(f.tan, -(CAM_BACK + STATION_BACK * lift))
+      .addScaledVector(f.left, -CAM_RIGHT)
+    desired.y += CAM_HEIGHT + STATION_LIFT * lift
     lookTarget.copy(f.p).addScaledVector(f.tan, LOOK_AHEAD)
     lookTarget.y += 1.2
-
-    easing.damp3(state.camera.position, desired, 0.35, delta)
-    easing.damp3(look.current, lookTarget, 0.25, delta)
-    state.camera.lookAt(look.current)
 
     // Velocidad = cuánto avanzó el tren desde el frame anterior, suavizada.
     const raw = (Math.abs(u - lastU.current) / Math.max(delta, 1e-3)) * trackLength * KMH_PER_UNIT
     lastU.current = u
     speed.current += (Math.min(raw, MAX_KMH) - speed.current) * Math.min(1, delta * 4)
+
+    // 1) Posición y mirada amortiguadas (basePos, no la cámara directamente).
+    easing.damp3(basePos.current, desired, 0.35, delta)
+    easing.damp3(look.current, lookTarget, 0.25, delta)
+    state.camera.position.copy(basePos.current)
+    state.camera.lookAt(look.current)
+
+    // 2) Balanceo de vagón ENCIMA de la posición amortiguada. Va después del damping a
+    //    propósito: si se sumara a `desired`, el muelle (0.35 s) aplastaría una oscilación
+    //    de 1.7 Hz y no quedaría nada. Proporcional a la velocidad: parado, quieto.
+    const s = sway(state.clock.elapsedTime, speedFactor(speed.current), swayOut)
+    state.camera.position.y += s.y
+    state.camera.position.addScaledVector(f.left, s.x)
+    state.camera.rotateZ(s.roll)
 
     // "Efecto velocidad": el campo de visión se abre un poco cuando el tren acelera.
     const cam = state.camera as PerspectiveCamera
@@ -93,7 +117,7 @@ export function CameraRig() {
     // (la vía empieza un poco antes del andén para que quepan los vagones).
     const progress = (u - stationU[0]) / (1 - stationU[0])
 
-    journey.publish({ offset, u: progress, speed: speed.current, x: f.p.x, z: f.p.z, ...nearestStop(offset) })
+    journey.publish({ offset, u: progress, speed: speed.current, x: f.p.x, z: f.p.z, ...near })
   })
 
   return null

@@ -15,8 +15,14 @@ import { Ticker } from './Ticker'
 export function Hud() {
   return (
     <div className="pointer-events-none fixed inset-0 z-40 text-ink">
-      {/* Degradado oscuro abajo: los instrumentos se leen aunque pase un nombre del mapa por detrás. */}
-      <div className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-night/90 via-night/50 to-transparent" />
+      {/*
+        Degradado oscuro abajo: los instrumentos se leen aunque pase un nombre del mapa por
+        detrás. Antes cubría el 45 % inferior al 90 %: tapaba el tren y el mapa cercano, y era
+        buena parte del "falta luz". Ahora es bajo y ligero.
+      */}
+      <div className="absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-night/60 via-night/25 to-transparent" />
+      {/* Y uno ligero arriba: el menú y el reloj quedan sobre lo más claro del cielo (el horizonte). */}
+      <div className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-night/55 to-transparent" />
       <header className="absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4 sm:p-6">
         <div className="flex items-center gap-3">
           <span className="hud-value rounded border border-lamp/60 px-1.5 py-0.5 text-xs text-lamp">VK</span>

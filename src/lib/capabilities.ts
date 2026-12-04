@@ -1,18 +1,14 @@
 /**
  * Decide si mostramos el mundo 3D o la versión HTML ligera (StaticPortfolio).
  * Regla para reclutadores: si el dispositivo no va a ir fluido, mejor la versión simple.
+ *
+ * Aquí NO comprobamos si hay WebGL: hacerlo obliga a crear un contexto WebGL "de prueba"
+ * que luego se tira (medido: ~150 ms en una GPU integrada, y la versión simple lo hacía
+ * dos veces). Si WebGL falla, el propio Canvas lanza un error al crearse y App lo recoge
+ * con un error boundary → versión simple (ver WorldBoundary en App.tsx).
  */
 
 export type Mode = 'three' | 'simple'
-
-export function hasWebGL(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -27,10 +23,14 @@ function isWeakMobile(): boolean {
   return touch && (lowMemory || fewCores)
 }
 
+/** ?view=3d: el usuario ha pedido el 3D explícitamente (p. ej. desde la versión simple). */
+export function is3dForced(): boolean {
+  return new URLSearchParams(window.location.search).get('view') === '3d'
+}
+
 export function initialMode(): Mode {
   const view = new URLSearchParams(window.location.search).get('view')
   if (view === 'simple') return 'simple'
-  if (!hasWebGL()) return 'simple'
   // ?view=3d fuerza el 3D (útil para probar aunque tengas reduced-motion activado).
   if (view === '3d') return 'three'
   if (prefersReducedMotion() || isWeakMobile()) return 'simple'

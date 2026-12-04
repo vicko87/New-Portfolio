@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { BORDERS, MAP_BOUNDS, REGION_LABELS, ROUTE, SEAS, smoothPath, type Pt } from '../../lib/route'
 import { curve } from '../track'
+import { MAP } from '../theme'
 
 /**
  * EL MAPA
@@ -11,20 +12,15 @@ import { curve } from '../track'
  * Ventajas: 0 KB de imágenes que descargar y todo sale de los mismos datos que el minimapa.
  */
 
-const TEX_WIDTH = 3584
-const C = {
-  land: '#1b2440',
-  sea: '#070b16',
-  coast: '#3d4f80',
-  ripple: '#2a3a66',
-  grid: '#1c2644',
-  border: '#34416a',
-  region: '#33416b',
-  seaLabel: '#2b3d6e',
-  city: '#d8d0bd',
-  dot: '#ffb547',
-  route: '#ffb547',
-}
+/**
+ * Ancho de la textura en píxeles. 2048 y no más: a 3584 el mapa ocupaba 38 MB de
+ * memoria de GPU (51 MB con mipmaps), dos tercios de todas las texturas de la escena;
+ * a 2048 son 12,6 MB. Las letras se dibujan en unidades del mundo (ctx.scale), así que
+ * escalan solas; de cerca se ven un poco menos nítidas, de lejos igual.
+ */
+const TEX_WIDTH = 2048
+/** 16× (el máximo) multiplica el coste de leer la textura; 8× ya mantiene legibles las letras. */
+const MAX_ANISOTROPY = 8
 
 export function MapGround() {
   const gl = useThree((s) => s.gl)
@@ -41,18 +37,34 @@ export function MapGround() {
     tex.colorSpace = SRGBColorSpace
     // Filtrado anisotrópico: el suelo se ve muy inclinado desde la cámara; sin esto
     // las letras del mapa se emborronan a media distancia.
-    tex.anisotropy = gl.capabilities.getMaxAnisotropy()
+    tex.anisotropy = Math.min(MAX_ANISOTROPY, gl.capabilities.getMaxAnisotropy())
     return tex
   }, [gl, width, height])
 
   useEffect(() => () => texture.dispose(), [texture])
 
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.02, minZ + height / 2]}>
-      <planeGeometry args={[width, height]} />
-      {/* emissiveMap = el propio mapa: se lee aunque sea de noche; las farolas suman luz encima. */}
-      <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.6} roughness={1} />
-    </mesh>
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.02, minZ + height / 2]}>
+        <planeGeometry args={[width, height]} />
+        {/*
+          emissiveMap = el propio mapa: un poco de autobrillo para que se lea siempre.
+          0.4 y no más: la forma la dan la luna y la luz hemisférica; ni menos: es de noche
+          y el mapa tiene que leerse también lejos de las farolas.
+        */}
+        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.4} roughness={1} />
+      </mesh>
+      {/*
+        Suelo base: un plano enorme del color de la tierra, justo debajo del mapa.
+        Con la niebla azul clara (más clara que el mapa) el borde del mapa se vería (al salir de Moscú la
+        cámara está a ~14 unidades del borde este). Este plano continúa el color hasta que
+        la niebla lo funde con el horizonte. No es terreno (sin relieve): un draw call.
+      */}
+      <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.06, minZ + height / 2]}>
+        <planeGeometry args={[6000, 6000]} />
+        <meshStandardMaterial color={MAP.land} roughness={1} />
+      </mesh>
+    </group>
   )
 }
 
@@ -95,7 +107,7 @@ function drawMap(canvas: HTMLCanvasElement) {
   ctx.lineCap = 'round'
 
   // Tierra + textura de papel (puntitos con semilla fija: siempre sale igual).
-  ctx.fillStyle = C.land
+  ctx.fillStyle = MAP.land
   ctx.fillRect(minX, minZ, maxX - minX, maxZ - minZ)
   let seed = 7
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -105,7 +117,7 @@ function drawMap(canvas: HTMLCanvasElement) {
   }
 
   // Cuadrícula tipo meridianos/paralelos.
-  ctx.strokeStyle = C.grid
+  ctx.strokeStyle = MAP.grid
   ctx.lineWidth = 0.35
   const step = 40
   ctx.beginPath()
@@ -122,24 +134,24 @@ function drawMap(canvas: HTMLCanvasElement) {
   // Mares: relleno + "ondas" paralelas a la costa (estilo mapa antiguo) + línea de costa.
   for (const sea of SEAS) {
     const path = new Path2D(smoothPath(sea.poly, true))
-    ctx.fillStyle = C.sea
+    ctx.fillStyle = MAP.sea
     ctx.fill(path)
     ctx.save()
     ctx.clip(path)
-    ctx.strokeStyle = C.ripple
+    ctx.strokeStyle = MAP.ripple
     for (const [w, a] of [[14, 0.18], [28, 0.1], [44, 0.05]] as const) {
       ctx.globalAlpha = a
       ctx.lineWidth = w
       ctx.stroke(path)
     }
     ctx.restore()
-    ctx.strokeStyle = C.coast
+    ctx.strokeStyle = MAP.coast
     ctx.lineWidth = 0.9
     ctx.stroke(path)
   }
 
   // Fronteras discontinuas.
-  ctx.strokeStyle = C.border
+  ctx.strokeStyle = MAP.border
   ctx.lineWidth = 0.7
   ctx.setLineDash([3, 2.5])
   for (const b of BORDERS) ctx.stroke(new Path2D(smoothPath(b)))
@@ -147,7 +159,7 @@ function drawMap(canvas: HTMLCanvasElement) {
 
   // Halo suave bajo la vía (se ve la ruta aunque los raíles estén en la niebla).
   const route = new Path2D(smoothPath(ROUTE.map((n) => n.pos)))
-  ctx.strokeStyle = C.route
+  ctx.strokeStyle = MAP.route
   ctx.globalAlpha = 0.08
   ctx.lineWidth = 9
   ctx.stroke(route)
@@ -157,7 +169,7 @@ function drawMap(canvas: HTMLCanvasElement) {
   for (const r of REGION_LABELS) {
     drawText(ctx, k, r.text.toUpperCase(), r.at, {
       size: r.sea ? 7 : 11,
-      color: r.sea ? C.seaLabel : C.region,
+      color: r.sea ? MAP.seaLabel : MAP.region,
       spacing: r.sea ? 0.35 : 0.6,
       italic: r.sea,
     })
@@ -167,7 +179,7 @@ function drawMap(canvas: HTMLCanvasElement) {
   for (const n of ROUTE) {
     if (!n.city) continue
     const [x, z] = n.pos
-    ctx.fillStyle = C.dot
+    ctx.fillStyle = MAP.dot
     ctx.globalAlpha = 0.25
     ctx.beginPath()
     ctx.arc(x, z, 3.2, 0, Math.PI * 2)
@@ -176,7 +188,7 @@ function drawMap(canvas: HTMLCanvasElement) {
     ctx.beginPath()
     ctx.arc(x, z, 1.3, 0, Math.PI * 2)
     ctx.fill()
-    drawText(ctx, k, n.city.toUpperCase(), [x, z], { size: 4.2, color: C.city, spacing: 0.3, offset: 9 })
+    drawText(ctx, k, n.city.toUpperCase(), [x, z], { size: 4.2, color: MAP.city, spacing: 0.3, offset: 9 })
   }
 }
 

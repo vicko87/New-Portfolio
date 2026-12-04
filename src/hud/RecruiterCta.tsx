@@ -1,4 +1,4 @@
-import { hasWebGL, type Mode } from '../lib/capabilities'
+import { is3dForced, type Mode } from '../lib/capabilities'
 
 /**
  * Botón fijo para reclutadores, visible desde el primer segundo (incluso mientras
@@ -22,9 +22,9 @@ export function RecruiterCta({ mode }: { mode: Mode }) {
         En la versión de texto: botón fijo para volver al tren (siempre visible, aunque
         hayas bajado hasta los proyectos). ?view=3d = el usuario lo pide explícitamente,
         así que el 3D no se cambia solo a texto aunque vaya algo lento.
-        Solo si el navegador tiene WebGL; si no, el 3D no podría funcionar.
+        Si ya se pidió el 3D y aun así estamos en la simple, es que no funciona: no lo ofrecemos.
       */}
-      {mode === 'simple' && hasWebGL() && (
+      {mode === 'simple' && !is3dForced() && (
         <a
           href="?view=3d"
           className="hud-label rounded-full border border-dim/40 bg-night/80 px-4 py-2 text-ink! backdrop-blur-sm transition-colors hover:border-lamp hover:text-lamp! focus-visible:outline focus-visible:outline-lamp"

@@ -76,7 +76,9 @@ function onPanelTouchMove(e: TouchEvent<HTMLElement>) {
 
 function Intro() {
   return (
-    <div>
+    // Mismo fondo translúcido que los paneles de estación: la intro cae justo sobre la
+    // franja ámbar del cielo y sin fondo el texto no se leía (es la primera pantalla).
+    <div className="rounded-lg bg-night/85 p-5 backdrop-blur-sm sm:p-6">
       <p className="hud-label text-lamp!">{stops[0].chapter}</p>
       <h1 className="mt-4 text-5xl font-semibold leading-none tracking-tight sm:text-7xl">{profile.name}</h1>
       <p className="hud-value mt-4 text-sm sm:text-base">
@@ -90,7 +92,9 @@ function Intro() {
 
 function StationText({ stop, isLast, visible }: { stop: Stop; isLast: boolean; visible: boolean }) {
   return (
-    <div className="rounded-lg border border-dim/20 bg-night/70 p-5 backdrop-blur-sm sm:p-6">
+    // 85 % y no 70 %: sobre lo más claro del cielo (el halo de la luna), el texto gris (dim)
+    // solo llega al contraste AA (4.5:1) a partir de ~85 %. Lo comprueba palette.test.ts.
+    <div className="rounded-lg border border-dim/20 bg-night/85 p-5 backdrop-blur-sm sm:p-6">
       <p className="hud-label" style={{ color: stop.color }}>
         {stop.chapter}
       </p>
