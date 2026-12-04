@@ -20,16 +20,17 @@ import { curve } from '../track'
 const TEX_WIDTH = 2048
 /** 16× (el máximo) multiplica el coste de leer la textura; 8× ya mantiene legibles las letras. */
 const MAX_ANISOTROPY = 8
+/** Paleta del mapa: tierra y dorado (atardecer), mar azul verdoso profundo. */
 const C = {
-  land: '#1b2440',
-  sea: '#070b16',
-  coast: '#3d4f80',
-  ripple: '#2a3a66',
-  grid: '#1c2644',
-  border: '#34416a',
-  region: '#33416b',
-  seaLabel: '#2b3d6e',
-  city: '#d8d0bd',
+  land: '#6a5438',
+  sea: '#1b3344',
+  coast: '#d4b27a',
+  ripple: '#2a4a5e',
+  grid: '#7a6245',
+  border: '#9a7f58',
+  region: '#a98a5c',
+  seaLabel: '#5f8aa0',
+  city: '#f6e9cc',
   dot: '#ffb547',
   route: '#ffb547',
 }
@@ -59,8 +60,12 @@ export function MapGround() {
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[minX + width / 2, -0.02, minZ + height / 2]}>
         <planeGeometry args={[width, height]} />
-        {/* emissiveMap = el propio mapa: se lee aunque sea de noche; las farolas suman luz encima. */}
-        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.6} roughness={1} />
+        {/*
+          emissiveMap = el propio mapa: un poco de autobrillo para que se lea siempre.
+          0.4 y no más: la forma la dan el sol y la luz hemisférica; ni menos: un sol a 13°
+          apenas toca un plano horizontal (recibe sin(13°) ≈ 0.22 de su intensidad).
+        */}
+        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.4} roughness={1} />
       </mesh>
       {/*
         Suelo base: un plano enorme del color de la tierra, justo debajo del mapa.
