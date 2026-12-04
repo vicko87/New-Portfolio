@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { composite, contrastRatio } from '../lib/color'
-import { SUNSET } from '../scene/theme'
+import { MOONLIT } from '../scene/theme'
 
 // Leemos index.css como texto (vitest deja vacíos los imports de CSS, incluso con ?raw).
 const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
@@ -15,7 +15,7 @@ const v = (name: string) => css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]
 const panelAlphas = [...panelSrc.matchAll(/bg-night\/(\d+)/g)].map((m) => Number(m[1]) / 100)
 
 describe('paleta HUD', () => {
-  it('fondo índigo-ciruela del atardecer', () => expect(v('night')).toBe('#14101f'))
+  it('fondo azul noche de la noche clara', () => expect(v('night')).toBe('#0b0f1e'))
   it('texto legible sobre el fondo sólido (WCAG AA, 4.5:1)', () => {
     expect(contrastRatio(v('ink'), v('night'))).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(v('dim'), v('night'))).toBeGreaterThanOrEqual(4.5)
@@ -28,7 +28,7 @@ describe('paleta HUD', () => {
   it('texto legible en los paneles translúcidos sobre lo más claro del cielo (peor caso)', () => {
     expect(panelAlphas.length).toBeGreaterThan(0)
     for (const alpha of panelAlphas) {
-      for (const sky of [SUNSET.horizon, SUNSET.glow]) {
+      for (const sky of [MOONLIT.horizon, MOONLIT.glow]) {
         const bg = composite(v('night'), alpha, sky)
         expect(contrastRatio(v('ink'), bg)).toBeGreaterThanOrEqual(4.5)
         expect(contrastRatio(v('dim'), bg)).toBeGreaterThanOrEqual(4.5)

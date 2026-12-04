@@ -88,7 +88,7 @@ function Platform({ color, title, subtitle }: { color: string; title: string; su
     <group>
       <mesh position={[0, 0.3, 2]}>
         <boxGeometry args={[14, 0.6, 3.4]} />
-        {/* Gris azulado y no azul noche: con la luz del atardecer el andén salía negro. */}
+        {/* Gris azulado y no azul noche: más oscuro, el andén se fundía con el mapa y salía negro. */}
         <meshStandardMaterial color="#2a3049" roughness={0.9} />
       </mesh>
       {/* Borde del andén con luz del color de la etapa */}

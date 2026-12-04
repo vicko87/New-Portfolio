@@ -21,7 +21,7 @@ export function Hud() {
         buena parte del "falta luz". Ahora es bajo y ligero.
       */}
       <div className="absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-night/60 via-night/25 to-transparent" />
-      {/* Y uno ligero arriba: el menú y el reloj quedan sobre el cielo claro del atardecer. */}
+      {/* Y uno ligero arriba: el menú y el reloj quedan sobre lo más claro del cielo (el horizonte). */}
       <div className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-night/55 to-transparent" />
       <header className="absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4 sm:p-6">
         <div className="flex items-center gap-3">

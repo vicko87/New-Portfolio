@@ -22,7 +22,7 @@ export function Effects() {
   return (
     <EffectComposer multisampling={0} frameBufferType={UnsignedByteType}>
       <Bloom luminanceThreshold={0.85} luminanceSmoothing={0.15} intensity={1.2} />
-      {/* Viñeta más suave que de noche (0.7): el atardecer gana luz y no queremos robársela. */}
+      {/* Viñeta más suave que antes (0.7): la noche clara gana luz y no queremos robársela. */}
       <Vignette offset={0.25} darkness={0.55} />
     </EffectComposer>
   )

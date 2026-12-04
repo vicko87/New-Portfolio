@@ -219,3 +219,31 @@ lo que decidí:
 - Estructura interna del shader de la cúpula y dónde viven las constantes compartidas
   (`theme.ts` es la propuesta).
 - Orden de los pasos y cómo medir cada uno.
+
+## Cambio de dirección (2026-12-04, tras ver el resultado en pantalla)
+
+Victoria vio la comparativa antes/después del atardecer y no le gustó: ni el color general ni
+el mapa marrón ("no de color este marrón"). Pidió pasar a la opción **1 · Noche clara** de la
+maqueta de luz ("cambiar por 1 no por 2"): la misma noche de antes pero con luna llena, el
+doble de luz, niebla azul clara en vez de negra. Se mantiene TODO lo construido (cúpula, luces
+fijas, cámara, velos del HUD, tests) y cambia solo la paleta y la fuente de luz:
+
+- **Cielo (§1):** azul grisáceo claro en el horizonte → azul → azul noche en el cénit. El disco
+  pintado en la cúpula pasa a ser la **luna** (grande, baja, con halo) y desaparece la esfera
+  "luna" suelta de `World.tsx`: la cúpula la pinta (un draw call menos). Las estrellas suben a
+  2500 (ahora sí se ven; siguen siendo un solo draw call).
+- **Luz (§2):** la direccional es luz de luna, fría, **lateral** (unos 45° a la derecha del rumbo)
+  y más alta (~28°) para dar volumen al tren; el disco se pinta a ~6° con el mismo truco de cine
+  que tenía el sol (`MOON_DISC_DIR`, mismo rumbo que `MOON_DIR`). Hemisférica azul arriba y azul
+  noche abajo, algo más intensa. Niebla = color del horizonte, azul claro, nunca negra.
+- **Mapa (§4):** paleta fría (pizarra y azul noche), más clara que la original para que se lea;
+  los nombres de ciudad, los puntos y la ruta siguen cálidos (crema y ámbar) para destacar sobre
+  el azul. La paleta se muda a `theme.ts` (`MAP`) para poder testearla: un test exige que en
+  tierra, mar y líneas el canal azul sea ≥ el rojo. Esa es la regla "sin marrón".
+- **Interfaz (§7):** paneles de vuelta al azul noche (`--color-night #0b0f1e`, `--color-dim
+  #97a0b8`), al 85 % y con los dos velos. Los textos ya funcionaban sobre fondo oscuro (lo decía
+  la maqueta de la opción 1); el test de contraste se recalcula sobre el nuevo horizonte y halo.
+- **Sin cambios:** cámara (§6), viñeta 0.55, partículas, número de luces, niebla 45/175, cuerpo
+  del tren y andén aclarados.
+- **Verificación:** los criterios de §8; capturas en Moscú, Minsk, Barcelona y final; comparativa
+  antes (main) / después para que Victoria la revise.

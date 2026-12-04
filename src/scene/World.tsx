@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree, type CanvasProps } from '@react-three/fiber
 import { PerformanceMonitor, ScrollControls, Sparkles, Stars } from '@react-three/drei'
 import { WebGLRenderTarget } from 'three'
 import { MAP_BOUNDS } from '../lib/route'
-import { SUN_DIR, SUNSET, THEME } from './theme'
+import { MOON_DIR, MOONLIT, THEME } from './theme'
 import { CameraRig } from './CameraRig'
 import { Track } from './props/Track'
 import { Train } from './props/Train'
@@ -81,26 +81,22 @@ function World({ onFallback, onReady }: WorldProps) {
         <Precompile />
 
         {/*
-          LUZ DEL ATARDECER (mismo número de luces que antes: cambiar luces en caliente
+          LUZ DE LUNA LLENA (mismo número de luces que antes: cambiar luces en caliente
           obliga a three a recompilar todos los shaders, así que esto se decide aquí, una vez).
-          - hemisphereLight: cielo cálido arriba, rebote azulado desde el suelo. Sustituye a
-            la ambiental: da color según la orientación de cada cara ("sombras azules") gratis.
-          - directionalLight: el sol, bajo y por el oeste. Su posición es SUN_DIR alejada
-            100 unidades (el disco de la cúpula se pinta un poco más bajo: ver theme.ts).
+          - hemisphereLight: azul del cielo arriba, azul noche desde el suelo. Sustituye a
+            la ambiental: da color según la orientación de cada cara gratis.
+          - directionalLight: la luna, lateral y alta. Su posición es MOON_DIR alejada
+            100 unidades (el disco de la cúpula se pinta mucho más bajo: ver theme.ts).
         */}
-        <hemisphereLight args={[SUNSET.hemiSky, SUNSET.hemiGround, SUNSET.hemiIntensity]} />
+        <hemisphereLight args={[MOONLIT.hemiSky, MOONLIT.hemiGround, MOONLIT.hemiIntensity]} />
         <directionalLight
-          position={[SUN_DIR[0] * 100, SUN_DIR[1] * 100, SUN_DIR[2] * 100]}
-          intensity={SUNSET.sunIntensity}
-          color={SUNSET.sunLight}
+          position={[MOON_DIR[0] * 100, MOON_DIR[1] * 100, MOON_DIR[2] * 100]}
+          intensity={MOONLIT.moonIntensity}
+          color={MOONLIT.moonLight}
         />
 
-        {/* Primeras estrellas (pocas: solo se ven sobre el índigo) + luna pálida al este, opuesta al sol */}
-        <Stars radius={500} depth={80} count={1500} factor={7} saturation={0} fade speed={0.4} />
-        <mesh position={[700, 200, -250]}>
-          <sphereGeometry args={[14, 32, 32]} />
-          <meshBasicMaterial color={[1.4, 1.35, 1.2]} toneMapped={false} fog={false} />
-        </mesh>
+        {/* Estrellas (un solo draw call sean 1500 o 2500). La luna la pinta SkyDome. */}
+        <Stars radius={500} depth={80} count={2500} factor={7} saturation={0} fade speed={0.4} />
 
         {/*
           ScrollControls crea un <div> con scroll encima del canvas. `pages` es la altura

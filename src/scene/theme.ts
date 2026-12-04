@@ -1,59 +1,87 @@
 /**
  * Colores de la escena 3D (los del HUD están en index.css).
  *
- * TODO el look "atardecer" vive aquí, en un solo sitio: si algún día el cielo cambia
- * durante el viaje (tarde dorada → hora azul), bastará con interpolar estos valores.
+ * TODO el look "noche clara" vive aquí, en un solo sitio: si algún día el cielo cambia
+ * durante el viaje (anochecer → noche cerrada), bastará con interpolar estos valores.
+ * Por qué una noche y no el atardecer que se construyó primero: Victoria lo vio en pantalla
+ * y prefirió la opción "noche clara" de las maquetas (spec, "Cambio de dirección").
  */
 
-/** Paleta del atardecer: cielo, sol y luces. */
-export const SUNSET = {
-  /** Degradado del cielo, de abajo arriba. También es el color de la niebla (horizon). */
-  horizon: '#ffb36b',
-  mid: '#b4668f',
-  zenith: '#2a2458',
-  /** Halo claro alrededor del sol, pegado al horizonte. */
-  glow: '#ffc98a',
-  /**
-   * Disco del sol: valores > 1 a propósito. El Bloom solo hace resplandecer lo que supera
-   * su umbral; el resto del cielo se queda por debajo (lo comprueba theme.test.ts).
-   */
-  sun: [3.0, 2.2, 1.4] as [number, number, number],
-  /** Radio angular del disco, en radianes (~2°; el sol real mide 0.25°, en cine se exagera). */
-  sunSize: 0.035,
-  /** Luz direccional del sol: cálida, rasante. */
-  sunLight: '#ffc07a',
-  sunIntensity: 2.2,
-  /** Luz hemisférica: cielo cálido arriba, rebote azulado del suelo (las "sombras azules"). */
-  hemiSky: '#ffb089',
-  hemiGround: '#3b3f73',
-  hemiIntensity: 0.9,
-}
-
-/**
- * Dirección unitaria desde la escena HACIA el sol: oeste (−x, hacia donde va el tren) y
- * un poco al sur (+z), unos 13° sobre el horizonte. La comparten la luz direccional y el
- * disco pintado en la cúpula, así el sol que se ve es el que ilumina.
- * No más bajo: un plano horizontal recibe sin(elevación) de la luz; a 8° el mapa apenas
- * recibiría sol.
- */
-export const SUN_DIR = normalize([-1, 0.25, 0.35])
-
-/**
- * Dirección en la que se PINTA el disco del sol en la cúpula: mismo rumbo que la luz pero a
- * ~5° sobre el horizonte. Truco de cine: a 13° el disco quedaba fuera del encuadre (la cámara
- * mira hacia abajo), y una luz a 5° apenas tocaría el mapa. Nadie nota 8° de diferencia en
- * el sombreado; sí se nota un sol que no se ve.
- */
-export const SUN_DISC_DIR = normalize([-1, 0.09, 0.35])
-
+/** Vector de longitud 1: así una dirección no arrastra ninguna "intensidad" escondida. */
 function normalize([x, y, z]: [number, number, number]): [number, number, number] {
   const len = Math.hypot(x, y, z)
   return [x / len, y / len, z / len]
 }
 
+/** Paleta de la noche clara (luna llena): cielo, luna y luces. */
+export const MOONLIT = {
+  /** Degradado del cielo, de abajo arriba. También es el color de la niebla (horizon). */
+  horizon: '#34436f',
+  mid: '#1c2650',
+  zenith: '#080c22',
+  /** Halo azulado alrededor de la luna. */
+  glow: '#8b9ccc',
+  /**
+   * Disco de la luna: valores > 1 a propósito. El Bloom solo hace resplandecer lo que supera
+   * su umbral; el resto del cielo se queda por debajo (lo comprueba theme.test.ts).
+   */
+  moon: [1.7, 1.75, 1.9] as [number, number, number],
+  /** Radio angular del disco, en radianes (~1.7°; la luna real mide 0.25°, en cine se exagera). */
+  moonSize: 0.03,
+  /**
+   * Luz direccional de la luna: fría pero poco saturada. Un azul fuerte aquí se multiplica
+   * por el azul del mapa y todo salía azul eléctrico (primera ronda de capturas).
+   */
+  moonLight: '#d6dcf2',
+  moonIntensity: 1.5,
+  /** Luz hemisférica: azul grisáceo del cielo arriba, azul noche del suelo abajo. */
+  hemiSky: '#8a95c0',
+  hemiGround: '#151a33',
+  hemiIntensity: 0.9,
+}
+
+/**
+ * Dirección unitaria desde la escena HACIA la luna (la luz): hacia el oeste (−x, adonde va el
+ * tren) y 45° hacia la derecha del viajero (−z), a unos 28° sobre el horizonte.
+ * Lateral y alta a propósito: una luz de frente deja el tren a contraluz (plano y oscuro);
+ * de lado, cada cara recibe una luz distinta y el tren tiene volumen.
+ */
+export const MOON_DIR = normalize([-0.71, 0.53, -0.71])
+
+/**
+ * Dirección en la que se PINTA el disco de la luna en la cúpula: mismo lado que la luz, pero
+ * más baja (~5°) y más cerca del rumbo (~11° a la derecha). Truco de cine, por dos motivos:
+ *  - la cámara mira hacia abajo: una luna a 28° queda por encima del borde de la pantalla;
+ *  - la cámara abarca ±37° en horizontal y de Moscú a París la vía va al oeste con ~11° de
+ *    deriva a la izquierda: a 45° la luna nunca entraba en plano (medido con el rumbo real).
+ *    A 15° entraba, pero en la salida (cámara más alta) quedaba bajo la esquina del HUD.
+ * Nadie nota que el sombreado "viene" de más arriba y más de lado; sí se nota una luna que
+ * no se ve. theme.test.ts fija los dos márgenes.
+ */
+export const MOON_DISC_DIR = normalize([-0.98, 0.0875, -0.19])
+
+/**
+ * Paleta del mapa pintado en el suelo: pizarra y azul noche, más claros que la noche original
+ * para que se lea. Ciudades, puntos y ruta en cálido (crema y ámbar) para destacar sobre el azul.
+ * theme.test.ts comprueba la regla "sin marrón": en tierra, mar y líneas el azul manda sobre el rojo.
+ */
+export const MAP = {
+  land: '#2e3857',
+  sea: '#0d1430',
+  coast: '#7288c4',
+  ripple: '#1c2749',
+  grid: '#3b4770',
+  border: '#5a6a9c',
+  region: '#5b6a9a',
+  seaLabel: '#3f5588',
+  city: '#f1ecdc',
+  dot: '#ffb547',
+  route: '#ffb547',
+}
+
 export const THEME = {
   /** Fondo y niebla: el color del horizonte, para que el mapa se funda en el cielo. */
-  sky: SUNSET.horizon,
+  sky: MOONLIT.horizon,
   ground: '#0c1222',
   grid: '#1a2440',
   rail: '#8a93a8',

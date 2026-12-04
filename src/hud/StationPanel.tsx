@@ -92,8 +92,8 @@ function Intro() {
 
 function StationText({ stop, isLast, visible }: { stop: Stop; isLast: boolean; visible: boolean }) {
   return (
-    // 85 % y no 70 %: sobre lo más claro del cielo del atardecer, el texto gris (dim) solo
-    // llega al contraste AA (4.5:1) a partir de ~85 %. Lo comprueba palette.test.ts.
+    // 85 % y no 70 %: sobre lo más claro del cielo (el halo de la luna), el texto gris (dim)
+    // solo llega al contraste AA (4.5:1) a partir de ~85 %. Lo comprueba palette.test.ts.
     <div className="rounded-lg border border-dim/20 bg-night/85 p-5 backdrop-blur-sm sm:p-6">
       <p className="hud-label" style={{ color: stop.color }}>
         {stop.chapter}
