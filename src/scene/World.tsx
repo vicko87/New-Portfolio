@@ -5,6 +5,7 @@ import { WebGLRenderTarget } from 'three'
 import { MAP_BOUNDS } from '../lib/route'
 import { MOON_DIR, MOONLIT, THEME } from './theme'
 import { CameraRig } from './CameraRig'
+import { fpsBounds, stepDown } from './quality'
 import { Track } from './props/Track'
 import { Train } from './props/Train'
 import { MapGround } from './props/MapGround'
@@ -138,8 +139,8 @@ const MEASURE_S = 5
 /**
  * Dos cosas distintas:
  *
- * 1. Calidad (durante todo el viaje): PerformanceMonitor mide los FPS. Si bajan, ponemos
- *    dpr 1 (menos píxeles); si suben, volvemos a 1.5. Nunca cambia de versión.
+ * 1. Calidad (durante todo el viaje): PerformanceMonitor mide los FPS. Si no llegan a ~55,
+ *    bajamos un escalón de dpr (1.5 → 1.25 → 1 → 0.75; ver quality.ts). Nunca cambia de versión.
  *
  * 2. Versión simple (solo al arrancar): medimos los FPS unos segundos. Si son
  *    muy bajos, el ordenador no puede con el 3D → pasamos al portfolio en HTML.
@@ -168,7 +169,15 @@ function PerfGuard({ onFallback }: { onFallback: () => void }) {
     if (frames.current / measured < MIN_FPS) onFallback()
   })
 
-  return <PerformanceMonitor onIncline={() => setDpr(1.5)} onDecline={() => setDpr(1)} />
+  // Resolución adaptativa (ver quality.ts): si no llega a ~55 fps, un escalón menos de dpr.
+  // Leemos el dpr actual con getState() en el momento del aviso, no al renderizar.
+  const getState = useThree((s) => s.get)
+  return (
+    <PerformanceMonitor
+      bounds={fpsBounds}
+      onDecline={() => setDpr(stepDown(getState().viewport.dpr))}
+    />
+  )
 }
 
 /** Si la GPU no avisa de que ha terminado de compilar, arrancamos igual pasado este tiempo. */
