@@ -133,6 +133,23 @@ código; comparativa antes/después en el companion para Victoria.
 - Si el fuelle va en el coche o en las tractoras.
 - Cómo recortar la banda en el morro (termina donde empieza el estrechamiento).
 
+## Resultado (medido el 2026-12-04, rama `atardecer`)
+
+Con `perf.mjs` sobre `vite preview`, GPU real (Intel), 1440×900; "antes" = noche clara con el tren de cajas:
+
+| escena | draw calls antes → ahora | fps antes → ahora |
+|---|---|---|
+| andén de salida | 112 → 121 | 49 → 49 |
+| en tránsito (París) | 43 → 53 | 54 → 54 |
+| última parada | 58 → 67 | 48 → 49 |
+
+Programas compilados: 15 antes y después (sin recompilaciones al hacer scroll). Consola: solo el
+aviso de `THREE.Clock` que ya existía. El tren completo son 36 draw calls, pero la cola queda
+fuera del encuadre durante el viaje (la cámara va 15 unidades por detrás de la cabeza y el tren
+mide 15) y el *frustum culling* no la dibuja: por eso en pantalla cuesta solo 10 más que antes.
+
+Capturas en `D:\pw-tools\shots\tren-04*` (viaje, móvil, catálogo de frente y de cerca).
+
 ## Nota sobre el proceso
 
 Es un cambio de un archivo y un ayudante de geometría; no he pasado el documento por un revisor
