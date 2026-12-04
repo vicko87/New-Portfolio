@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { STOP_OFFSETS } from './lib/route'
+import { glideAt, glideDuration } from './lib/glide'
 
 /**
  * Puente entre el mundo 3D (dentro del <Canvas>) y el HUD (HTML normal, fuera del Canvas).
@@ -61,11 +62,39 @@ export const journey = {
   scrollBy(dy: number) {
     if (scrollEl) scrollEl.scrollTop += dy
   },
+  /**
+   * Viaja (sin saltos) hasta la parada `i`: movemos scrollTop nosotros en cada frame con
+   * la curva de lib/glide.ts. Si la persona usa la rueda, el dedo o el teclado durante el
+   * viaje, lo cancelamos: manda ella.
+   */
   goToStop(i: number) {
-    if (!scrollEl) return
-    const max = scrollEl.scrollHeight - scrollEl.clientHeight
-    scrollEl.scrollTo({ top: STOP_OFFSETS[i] * max, behavior: 'smooth' })
+    const el = scrollEl
+    if (!el) return
+    cancelGlide()
+    const max = el.scrollHeight - el.clientHeight
+    const from = el.scrollTop
+    const to = STOP_OFFSETS[i] * max
+    const duration = glideDuration(from / max, STOP_OFFSETS[i])
+    const start = performance.now()
+    const step = (now: number) => {
+      el.scrollTop = glideAt(from, to, now - start, duration)
+      if (now - start < duration) glide.raf = requestAnimationFrame(step)
+      else cancelGlide()
+    }
+    glide.raf = requestAnimationFrame(step)
+    for (const type of USER_INPUT) window.addEventListener(type, cancelGlide, { capture: true, passive: true })
   },
+}
+
+/** Viaje del menú en curso (id de requestAnimationFrame; 0 = ninguno). */
+const glide = { raf: 0 }
+/** Eventos con los que la persona "toma el mando" y cancela el viaje del menú. */
+const USER_INPUT = ['wheel', 'touchstart', 'keydown'] as const
+
+function cancelGlide() {
+  cancelAnimationFrame(glide.raf)
+  glide.raf = 0
+  for (const type of USER_INPUT) window.removeEventListener(type, cancelGlide, { capture: true })
 }
 
 function subscribeCoarse(cb: () => void) {
