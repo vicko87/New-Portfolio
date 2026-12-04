@@ -1,8 +1,10 @@
 /**
  * Utilidades de color para los tests de la paleta (y para quien quiera comprobar un color).
  * Dos "luminancias" distintas, porque sirven para cosas distintas:
- *  - `luminance`: la fórmula simple sobre los canales sRGB tal cual (0..1). Es la que usa
- *    el Bloom del postprocesado para decidir qué brilla (luminanceThreshold).
+ *  - `luminance`: la fórmula simple sobre los canales sRGB tal cual (0..1). Es una COTA
+ *    SUPERIOR de lo que ve el Bloom: el Bloom mide la luminancia sobre valores lineales
+ *    (sin curva gamma), que siempre son menores o iguales que los sRGB. Si esta pasa por
+ *    debajo del umbral, la real también.
  *  - `contrastRatio`: el contraste WCAG entre dos colores, que primero "linealiza" cada
  *    canal (quita la curva gamma). Es lo que mide si un texto se lee: AA pide ≥ 4.5.
  */
@@ -13,10 +15,21 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
 
-/** Luminancia sRGB simple (sin linealizar): la que ve el Bloom. */
+/** Luminancia sRGB simple (sin linealizar): cota superior de la que ve el Bloom. */
 export function luminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex)
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * Color que se VE cuando `top` se pinta con opacidad `alpha` (0..1) encima de `under`:
+ * lo que hace el navegador con un `bg-night/85` sobre el cielo. Mezcla en sRGB, como él.
+ */
+export function composite(top: string, alpha: number, under: string): string {
+  const t = hexToRgb(top)
+  const u = hexToRgb(under)
+  const hex = (c: number) => Math.round(c * 255).toString(16).padStart(2, '0')
+  return '#' + t.map((c, i) => hex(c * alpha + u[i] * (1 - alpha))).join('')
 }
 
 /** Canal sRGB (0..1) → lineal, según la fórmula de WCAG 2.x. */
