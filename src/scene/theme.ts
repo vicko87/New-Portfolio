@@ -38,6 +38,14 @@ export const SUNSET = {
  */
 export const SUN_DIR = normalize([-1, 0.25, 0.35])
 
+/**
+ * Dirección en la que se PINTA el disco del sol en la cúpula: mismo rumbo que la luz pero a
+ * ~5° sobre el horizonte. Truco de cine: a 13° el disco quedaba fuera del encuadre (la cámara
+ * mira hacia abajo), y una luz a 5° apenas tocaría el mapa. Nadie nota 8° de diferencia en
+ * el sombreado; sí se nota un sol que no se ve.
+ */
+export const SUN_DISC_DIR = normalize([-1, 0.09, 0.35])
+
 function normalize([x, y, z]: [number, number, number]): [number, number, number] {
   const len = Math.hypot(x, y, z)
   return [x / len, y / len, z / len]

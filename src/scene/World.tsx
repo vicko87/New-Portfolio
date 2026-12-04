@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree, type CanvasProps } from '@react-three/fiber
 import { PerformanceMonitor, ScrollControls, Sparkles, Stars } from '@react-three/drei'
 import { WebGLRenderTarget } from 'three'
 import { MAP_BOUNDS } from '../lib/route'
-import { THEME } from './theme'
+import { SUN_DIR, SUNSET, THEME } from './theme'
 import { CameraRig } from './CameraRig'
 import { Track } from './props/Track'
 import { Train } from './props/Train'
@@ -80,14 +80,26 @@ function World({ onFallback, onReady }: WorldProps) {
         <ReadySignal onReady={onReady} />
         <Precompile />
 
-        <ambientLight intensity={0.3} />
-        <directionalLight position={[-20, 30, 10]} intensity={0.5} color="#9fb4ff" />
+        {/*
+          LUZ DEL ATARDECER (mismo número de luces que antes: cambiar luces en caliente
+          obliga a three a recompilar todos los shaders, así que esto se decide aquí, una vez).
+          - hemisphereLight: cielo cálido arriba, rebote azulado desde el suelo. Sustituye a
+            la ambiental: da color según la orientación de cada cara ("sombras azules") gratis.
+          - directionalLight: el sol, bajo y por el oeste. Su posición es SUN_DIR alejada
+            100 unidades (el disco de la cúpula se pinta un poco más bajo: ver theme.ts).
+        */}
+        <hemisphereLight args={[SUNSET.hemiSky, SUNSET.hemiGround, SUNSET.hemiIntensity]} />
+        <directionalLight
+          position={[SUN_DIR[0] * 100, SUN_DIR[1] * 100, SUN_DIR[2] * 100]}
+          intensity={SUNSET.sunIntensity}
+          color={SUNSET.sunLight}
+        />
 
-        {/* Cielo: estrellas + luna (sin niebla para que se vean al fondo) */}
-        <Stars radius={500} depth={80} count={5000} factor={7} saturation={0} fade speed={0.4} />
-        <mesh position={[-700, 180, -320]}>
-          <sphereGeometry args={[18, 32, 32]} />
-          <meshBasicMaterial color={[2.2, 2.1, 1.8]} toneMapped={false} fog={false} />
+        {/* Primeras estrellas (pocas: solo se ven sobre el índigo) + luna pálida al este, opuesta al sol */}
+        <Stars radius={500} depth={80} count={1500} factor={7} saturation={0} fade speed={0.4} />
+        <mesh position={[700, 200, -250]}>
+          <sphereGeometry args={[14, 32, 32]} />
+          <meshBasicMaterial color={[1.4, 1.35, 1.2]} toneMapped={false} fog={false} />
         </mesh>
 
         {/*
@@ -110,7 +122,7 @@ function World({ onFallback, onReady }: WorldProps) {
           position={center}
           size={2}
           speed={0.2}
-          opacity={0.5}
+          opacity={0.35}
           color={THEME.lamp}
         />
 

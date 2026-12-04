@@ -45,7 +45,8 @@ export function Train() {
   )
 }
 
-const BODY = '#1d2742'
+/** Azul noche medio: el lado en sombra del tren (el que ve la cámara, a contraluz) debe seguir leyéndose. */
+const BODY = '#2a3758'
 const ROOF = '#2a3556'
 const STRIPE = THEME.signal
 

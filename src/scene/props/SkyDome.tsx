@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BackSide, Color, Mesh, Vector3 } from 'three'
-import { SUN_DIR, SUNSET } from '../theme'
+import { SUN_DISC_DIR, SUNSET } from '../theme'
 
 /**
  * EL CIELO: una esfera enorme vista desde dentro, pintada con un shader de pocas líneas.
@@ -42,6 +42,7 @@ const fragmentShader = /* glsl */ `
     float toSun = max(dot(d, sunDir), 0.0);
     c = mix(c, glow, pow(toSun, 8.0) * (1.0 - smoothstep(0.0, 0.35, h)));
     // Disco del sol con borde suave: compara cosenos (ángulo con sunDir) en vez de ángulos.
+    // sunDir es SUN_DISC_DIR (más bajo que la luz real; ver theme.ts).
     float disc = smoothstep(cos(sunSize * 1.4), cos(sunSize), dot(d, sunDir));
     c = mix(c, sun, disc);                                  // sun > 1 → el bloom lo enciende
     // Bajo el horizonte: color de la niebla, igual que el mapa a lo lejos.
@@ -62,7 +63,7 @@ export function SkyDome() {
       zenith: { value: new Color(SUNSET.zenith) },
       glow: { value: new Color(SUNSET.glow) },
       sun: { value: new Color(...SUNSET.sun) },
-      sunDir: { value: new Vector3(...SUN_DIR) },
+      sunDir: { value: new Vector3(...SUN_DISC_DIR) },
       sunSize: { value: SUNSET.sunSize },
     }),
     [],
