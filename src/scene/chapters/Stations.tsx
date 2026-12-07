@@ -950,28 +950,110 @@ function Bootcamp() {
   )
 }
 
+/**
+ * Código que se ve en la pantalla del bootcamp (texto real, no barras de colores).
+ * Habla de la propia etapa: el stack que aprendió y la siguiente parada del viaje.
+ */
+const BOOTCAMP_CODE = [
+  '// bootcamp.ts · ISDI Coders',
+  "import { practice, build } from './coding'",
+  '',
+  "const stack = ['React', 'Node.js', 'TypeScript']",
+  '',
+  'async function learn(skill: string) {',
+  '  const project = await practice(skill)',
+  '  return build(project)',
+  '}',
+  '',
+  'for (const skill of stack) {',
+  '  await learn(skill)',
+  '}',
+  '',
+  "export const nextStop = 'AI developer'",
+]
+
+/** Colores del editor (resaltado de sintaxis), con la paleta del portfolio. */
+const SYNTAX = {
+  text: '#d7dcef',
+  keyword: '#ff7eb6',
+  string: '#ffb547',
+  func: '#6f8cff',
+  comment: '#6b7390',
+  punct: '#8d93a6',
+  type: '#4fd1a5',
+}
+const KEYWORDS = new Set(['import', 'from', 'const', 'async', 'function', 'await', 'return', 'for', 'of', 'export'])
+const TYPES = new Set(['string'])
+
+/**
+ * Resaltado de sintaxis mínimo: parte la línea en trozos (comentario, cadena, palabra,
+ * espacio o símbolo) con una expresión regular y da a cada trozo su color.
+ * Una palabra seguida de "(" es una llamada a función.
+ */
+function highlight(line: string): { text: string; color: string }[] {
+  if (line.trimStart().startsWith('//')) return [{ text: line, color: SYNTAX.comment }]
+  const tokens = line.match(/'[^']*'|\w+|\s+|[^\w\s]/g) ?? []
+  return tokens.map((t, i) => {
+    let color = SYNTAX.text
+    if (t.startsWith("'")) color = SYNTAX.string
+    else if (KEYWORDS.has(t)) color = SYNTAX.keyword
+    else if (TYPES.has(t)) color = SYNTAX.type
+    else if (/^\w+$/.test(t) && tokens[i + 1] === '(') color = SYNTAX.func
+    else if (/^[^\w\s]$/.test(t)) color = SYNTAX.punct
+    return { text: t, color }
+  })
+}
+
 function codeTexture() {
+  // Doble resolución que antes (1520×880) para que las letras se lean nítidas.
   const c = document.createElement('canvas')
-  c.width = 760
-  c.height = 440
+  c.width = 1520
+  c.height = 880
   const ctx = c.getContext('2d')!
   ctx.fillStyle = '#0a0f1c'
   ctx.fillRect(0, 0, c.width, c.height)
-  const colors = ['#4fd1a5', '#6f8cff', '#ffb547', '#ff7eb6', '#8d93a6']
-  let seed = 3
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  for (let line = 0; line < 16; line++) {
-    let x = 30 + Math.floor(rand() * 4) * 28
-    const y = 30 + line * 25
-    for (let w = 0; w < 1 + rand() * 4; w++) {
-      const len = 30 + rand() * 120
-      ctx.fillStyle = colors[Math.floor(rand() * colors.length)]
-      ctx.fillRect(x, y, len, 10)
-      x += len + 14
+
+  // Barra superior del editor: tres puntos de ventana y la pestaña con el nombre del archivo.
+  ctx.fillStyle = '#121a2e'
+  ctx.fillRect(0, 0, c.width, 64)
+  ;['#ff7eb6', '#ffb547', '#4fd1a5'].forEach((col, i) => {
+    ctx.fillStyle = col
+    ctx.beginPath()
+    ctx.arc(36 + i * 34, 32, 10, 0, Math.PI * 2)
+    ctx.fill()
+  })
+  ctx.fillStyle = '#0a0f1c'
+  ctx.fillRect(150, 12, 230, 52)
+  ctx.font = '500 26px "JetBrains Mono", Consolas, monospace'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = SYNTAX.text
+  ctx.fillText('bootcamp.ts', 172, 39)
+
+  // Código con números de línea.
+  const lineH = 50
+  const top = 110
+  ctx.font = '500 42px "JetBrains Mono", Consolas, monospace'
+  BOOTCAMP_CODE.forEach((line, n) => {
+    const y = top + n * lineH
+    ctx.fillStyle = '#3a4360'
+    ctx.textAlign = 'right'
+    ctx.fillText(String(n + 1), 80, y)
+    ctx.textAlign = 'left'
+    let x = 120
+    for (const { text, color } of highlight(line)) {
+      ctx.fillStyle = color
+      ctx.fillText(text, x, y)
+      x += ctx.measureText(text).width
     }
-  }
+  })
+  // Cursor parpadeante "congelado" al final de la última línea.
+  const last = BOOTCAMP_CODE[BOOTCAMP_CODE.length - 1]
+  ctx.fillStyle = SYNTAX.type
+  ctx.fillRect(120 + ctx.measureText(last).width + 6, top + (BOOTCAMP_CODE.length - 1) * lineH - 18, 16, 36)
+
   const tex = new CanvasTexture(c)
   tex.colorSpace = SRGBColorSpace
+  tex.anisotropy = 8
   return tex
 }
 
