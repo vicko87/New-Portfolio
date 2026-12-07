@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame, type ThreeElements } from '@react-three/fiber'
-import { Float, Sparkles } from '@react-three/drei'
+import { Sparkles } from '@react-three/drei'
 import {
   AdditiveBlending,
   CanvasTexture,
@@ -773,12 +773,16 @@ function Bank() {
         </mesh>
       ))}
 
-      {/* Balanza de la justicia (abogada en un banco), más pequeña, flotando sobre el ático */}
-      <Float speed={1.4} rotationIntensity={0.2} floatIntensity={0.5}>
-        <group scale={0.55}>
-          <Scales position={[0, 15.2, 2.8]} />
-        </group>
-      </Float>
+      {/* Balanza de la justicia (abogada en un banco): fija, apoyada en un pedestal sobre el ático.
+          El ático acaba en y = 6.83; pedestal 6.83–7.13; el poste de la balanza mide 2.4 × 0.55 de
+          escala = 1.32, así que su centro va a 7.13 + 0.66 = 7.79 para que toque el pedestal. */}
+      <mesh position={[0, 6.98, 1.55]}>
+        <boxGeometry args={[0.9, 0.3, 0.7]} />
+        {white}
+      </mesh>
+      <group position={[0, 7.79, 1.55]} scale={0.55}>
+        <Scales position={[0, 0, 0]} />
+      </group>
     </group>
   )
 }
