@@ -151,8 +151,8 @@ function Departure() {
         <boxGeometry args={[10, 0.2, 5]} />
         {mat('#232c45', { metalness: 0.4 })}
       </mesh>
-      {/* Reloj de estación */}
-      <group position={[0, 6.6, 0]}>
+      {/* Reloj de estación (a 6.9 para que su borde inferior, 5.8, quede por encima del rótulo) */}
+      <group position={[0, 6.9, 0]}>
         <mesh rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[1.1, 1.1, 0.25, 40]} />
           <meshBasicMaterial color={[2.2, 2.05, 1.8]} toneMapped={false} />
@@ -166,7 +166,13 @@ function Departure() {
           <meshBasicMaterial color="#0b1020" />
         </mesh>
       </group>
-      <Sign lines={['VK Express', 'Departure · Platform 0']} width={6} height={1.3} position={[0, 4.3, 3.2]} />
+      {/*
+        Rótulo en el borde delantero de la marquesina (borde a y≈5.0, z≈3.5 por la inclinación).
+        Antes era un cartel suelto a y 3.65–4.95 y se metía DENTRO del cartel del andén
+        (Platform, y 2.85–4.35, girado hacia la vía): se leía "DEPA…" cortado y "Platform 0" dos
+        veces. Ahora va de 5.03 a 5.68, por encima, y no repite "Platform 0".
+      */}
+      <Sign lines={['VK Express · Departure']} width={7} height={0.65} position={[0, 5.35, 3.55]} />
     </group>
   )
 }
