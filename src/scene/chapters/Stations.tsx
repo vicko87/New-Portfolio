@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useFrame, type ThreeElements } from '@react-three/fiber'
 import { Float, Sparkles } from '@react-three/drei'
-import { AdditiveBlending, CanvasTexture, Group, RepeatWrapping, SRGBColorSpace, type Vector3 } from 'three'
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  Group,
+  InstancedMesh,
+  Object3D,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Vector3,
+} from 'three'
 import { projects, stops } from '../../content'
 import { THEME } from '../theme'
 import { frameAt, stationU } from '../track'
@@ -534,46 +543,248 @@ function Moscow() {
 
 /* ------------------------------ 02 · Banco ------------------------------ */
 
+/*
+ * Banco: inspirado en los edificios de banca neoclásicos de Moscú (fachada crema, planta baja
+ * de piedra almohadillada, dos pisos de ventanas altas en arco, pórtico de columnas blancas y
+ * verja de hierro). Sin letreros ni símbolos de ninguna institución real: solo la arquitectura.
+ *
+ * La fachada es UNA textura dibujada en <canvas> sobre un plano (ventanas, pilastras, cornisas):
+ * muchísimo más detalle que modelarlo con cajas y con un solo draw call. Una segunda textura
+ * (emissiveMap) es negra salvo las ventanas: de noche solo brillan ellas.
+ */
+
+const BANK_CREAM = '#e6d3a0'
+const BANK_WHITE = '#f4efe4'
+const BANK_WIN_DAY = '#3a3326' // cristal (mapa de color)
+const BANK_WIN_LIT = '#ffcf85' // luz cálida de las ventanas (mapa emisivo)
+
+/**
+ * Dibuja una fachada de `bays` vanos en dos canvas: color y emisivo.
+ * Proporciones en fracciones de la altura: planta baja 0–32 %, pisos altos 32–90 %, friso arriba.
+ */
+function facadeTextures(bays: number) {
+  const W = 128 * bays
+  const H = 360
+  const color = document.createElement('canvas')
+  const glow = document.createElement('canvas')
+  color.width = glow.width = W
+  color.height = glow.height = H
+  const c = color.getContext('2d')!
+  const g = glow.getContext('2d')!
+
+  // Pared crema; en el mapa emisivo, casi negra (un poco de "foco" para que se lea de noche).
+  c.fillStyle = BANK_CREAM
+  c.fillRect(0, 0, W, H)
+  g.fillStyle = '#1c170d'
+  g.fillRect(0, 0, W, H)
+
+  const groundTop = H * 0.68 // y donde acaba la planta baja (el canvas cuenta desde arriba)
+  // Planta baja almohadillada: ranuras horizontales.
+  c.fillStyle = '#c9b582'
+  for (let y = groundTop + 14; y < H; y += 16) c.fillRect(0, y, W, 3)
+  // Impostas y friso blancos.
+  c.fillStyle = BANK_WHITE
+  c.fillRect(0, groundTop - 8, W, 10)
+  c.fillRect(0, 0, W, 26)
+
+  // Ventana con su luz: rectángulo (planta baja) o arco (pisos altos).
+  const windowPath = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, arched: boolean) => {
+    ctx.beginPath()
+    if (arched) {
+      ctx.moveTo(x, y + h)
+      ctx.lineTo(x, y + w / 2)
+      ctx.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0)
+      ctx.lineTo(x + w, y + h)
+    } else ctx.rect(x, y, w, h)
+    ctx.closePath()
+  }
+
+  for (let b = 0; b < bays; b++) {
+    const x0 = b * 128
+    // Pilastras blancas entre vanos (pisos altos).
+    c.fillStyle = BANK_WHITE
+    c.fillRect(x0, 26, 12, groundTop - 34)
+    c.fillRect(x0 + 116, 26, 12, groundTop - 34)
+    // Pisos altos: ventana alta en arco con marco blanco.
+    const wx = x0 + 40
+    c.fillStyle = BANK_WHITE
+    windowPath(c, wx - 6, 52, 60, 170, true)
+    c.fill()
+    c.fillStyle = BANK_WIN_DAY
+    windowPath(c, wx, 58, 48, 160, true)
+    c.fill()
+    g.fillStyle = BANK_WIN_LIT
+    windowPath(g, wx, 58, 48, 160, true)
+    g.fill()
+    // Travesaño y parteluz del cristal (líneas finas de carpintería).
+    c.fillStyle = BANK_WHITE
+    c.fillRect(wx + 22, 58, 4, 160)
+    c.fillRect(wx, 150, 48, 4)
+    g.fillStyle = '#000000'
+    g.fillRect(wx + 22, 58, 4, 160)
+    g.fillRect(wx, 150, 48, 4)
+    // Planta baja: ventana rectangular.
+    c.fillStyle = BANK_WIN_DAY
+    windowPath(c, x0 + 44, groundTop + 26, 40, 60, false)
+    c.fill()
+    g.fillStyle = BANK_WIN_LIT
+    windowPath(g, x0 + 44, groundTop + 26, 40, 60, false)
+    g.fill()
+  }
+
+  const toTex = (cv: HTMLCanvasElement) => {
+    const t = new CanvasTexture(cv)
+    t.colorSpace = SRGBColorSpace
+    t.anisotropy = 4
+    return t
+  }
+  return { map: toTex(color), glow: toTex(glow) }
+}
+
+/** Fachada: plano con la textura de color y la emisiva (solo brillan las ventanas). */
+function Facade({ tex, children, ...props }: { tex: { map: CanvasTexture; glow: CanvasTexture } } & ThreeElements['mesh']) {
+  return (
+    <mesh {...props}>
+      {children}
+      <meshStandardMaterial map={tex.map} emissiveMap={tex.glow} emissive="#ffffff" emissiveIntensity={1} roughness={0.85} />
+    </mesh>
+  )
+}
+
+/** Columnas del pórtico (x) y verja (barrotes cada 0.32 a lo largo del frente). */
+const BANK_COLUMNS = [-1.65, -0.55, 0.55, 1.65]
+const FENCE_X = Array.from({ length: 33 }, (_, i) => -5.2 + i * 0.325)
+
 function Bank() {
+  const tex = useMemo(() => ({ front: facadeTextures(9), side: facadeTextures(3) }), [])
+  useEffect(
+    () => () => [tex.front.map, tex.front.glow, tex.side.map, tex.side.glow].forEach((t) => t.dispose()),
+    [tex],
+  )
+  const bars = useRef<InstancedMesh>(null)
+  const tips = useRef<InstancedMesh>(null)
+  useLayoutEffect(() => {
+    if (!bars.current || !tips.current) return
+    const dummy = new Object3D()
+    FENCE_X.forEach((x, i) => {
+      dummy.position.set(x, 0.75, 3.3)
+      dummy.updateMatrix()
+      bars.current!.setMatrixAt(i, dummy.matrix)
+      dummy.position.set(x, 1.47, 3.3)
+      dummy.updateMatrix()
+      tips.current!.setMatrixAt(i, dummy.matrix)
+    })
+    for (const m of [bars.current, tips.current]) {
+      m.instanceMatrix.needsUpdate = true
+      m.computeBoundingSphere()
+    }
+  }, [])
+
+  const white = mat(BANK_WHITE)
   return (
     <group position={[0, 0, -4]}>
-      {/* escalinata */}
-      {[0, 1, 2].map((s) => (
-        <mesh key={s} position={[0, 0.25 + s * 0.3, 1.6 - s * 0.45]}>
-          <boxGeometry args={[10 - s * 0.6, 0.3, 3]} />
-          {mat('#cfc6b4')}
+      {/* Acera delante del banco */}
+      <mesh position={[0, 0.05, 2.3]}>
+        <boxGeometry args={[11, 0.1, 2.6]} />
+        {mat('#5a5f70', { roughness: 0.95 })}
+      </mesh>
+
+      {/* Cuerpo principal (caja crema) + fachadas pintadas delante y en el lateral visible */}
+      <mesh position={[0, 2.8, -1.2]}>
+        <boxGeometry args={[9.9, 5.6, 3.9]} />
+        {mat(BANK_CREAM)}
+      </mesh>
+      <Facade tex={tex.front} position={[0, 2.8, 0.91]}>
+        <planeGeometry args={[10, 5.6]} />
+      </Facade>
+      <Facade tex={tex.side} position={[-5.01, 2.8, -1.1]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[4, 5.6]} />
+      </Facade>
+      {/* Cornisa blanca que vuela por encima de la fachada + tejado */}
+      <mesh position={[0, 5.75, -1.1]}>
+        <boxGeometry args={[10.4, 0.3, 4.4]} />
+        {white}
+      </mesh>
+      <mesh position={[0, 6.05, -1.1]}>
+        <boxGeometry args={[9.8, 0.3, 3.8]} />
+        {mat('#7c8190')}
+      </mesh>
+
+      {/* Pórtico central: planta baja de piedra con puerta en arco iluminada */}
+      <mesh position={[0, 0.95, 1.6]}>
+        <boxGeometry args={[4.6, 1.9, 1.4]} />
+        {mat('#d9c48c')}
+      </mesh>
+      <mesh position={[0, 0.85, 2.31]}>
+        <planeGeometry args={[1.0, 1.4]} />
+        <meshBasicMaterial color={[1.2, 0.85, 0.45]} toneMapped={false} />
+      </mesh>
+      {/* Escalones hacia la puerta */}
+      {[0, 1].map((s) => (
+        <mesh key={s} position={[0, 0.1 + s * 0.15, 2.65 - s * 0.25]}>
+          <boxGeometry args={[2.2 - s * 0.3, 0.15, 0.5]} />
+          {white}
         </mesh>
       ))}
-      {/* columnas */}
-      {[-3.6, -2.16, -0.72, 0.72, 2.16, 3.6].map((x) => (
-        <mesh key={x} position={[x, 3.4, 1.4]}>
-          <cylinderGeometry args={[0.3, 0.34, 4.6, 16]} />
-          {mat('#e8e1d2')}
+      {/* Cuatro columnas blancas de dos pisos, con basa y capitel */}
+      {BANK_COLUMNS.map((x) => (
+        <group key={x} position={[x, 1.9, 2.0]}>
+          <mesh position={[0, 0.08, 0]}>
+            <boxGeometry args={[0.5, 0.16, 0.5]} />
+            {white}
+          </mesh>
+          <mesh position={[0, 1.7, 0]}>
+            <cylinderGeometry args={[0.17, 0.2, 3.2, 16]} />
+            {white}
+          </mesh>
+          <mesh position={[0, 3.36, 0]}>
+            <boxGeometry args={[0.52, 0.18, 0.52]} />
+            {white}
+          </mesh>
+        </group>
+      ))}
+      {/* Entablamento sobre las columnas y ático con un panel blanco liso */}
+      <mesh position={[0, 5.55, 1.75]}>
+        <boxGeometry args={[4.8, 0.45, 1.5]} />
+        {white}
+      </mesh>
+      <mesh position={[0, 6.3, 1.55]}>
+        <boxGeometry args={[4.2, 1.05, 1.1]} />
+        {mat(BANK_CREAM)}
+      </mesh>
+      <mesh position={[0, 6.3, 2.11]}>
+        <planeGeometry args={[3.2, 0.6]} />
+        {white}
+      </mesh>
+
+      {/* Verja de hierro: barrotes negros con punta dorada (33 + 33 instancias = 2 draw calls) y 2 travesaños */}
+      <instancedMesh ref={bars} args={[undefined, undefined, FENCE_X.length]}>
+        <cylinderGeometry args={[0.025, 0.025, 1.4, 6]} />
+        <meshStandardMaterial color="#14161d" metalness={0.6} roughness={0.5} />
+      </instancedMesh>
+      <instancedMesh ref={tips} args={[undefined, undefined, FENCE_X.length]}>
+        <coneGeometry args={[0.05, 0.16, 6]} />
+        <meshStandardMaterial color="#d4a72c" emissive="#d4a72c" emissiveIntensity={0.4} />
+      </instancedMesh>
+      {[0.3, 1.25].map((y) => (
+        <mesh key={y} position={[0, y, 3.3]}>
+          <boxGeometry args={[10.5, 0.05, 0.05]} />
+          <meshStandardMaterial color="#14161d" metalness={0.6} roughness={0.5} />
         </mesh>
       ))}
-      <mesh position={[0, 3.2, -0.6]}>
-        <boxGeometry args={[8.6, 5, 3]} />
-        {mat('#bfb6a3')}
-      </mesh>
-      {/* entablamento + frontón triangular */}
-      <mesh position={[0, 5.95, 0.6]}>
-        <boxGeometry args={[9, 0.6, 4.2]} />
-        {mat('#ddd5c4')}
-      </mesh>
-      <mesh position={[0, 7.0, 0.6]} rotation={[Math.PI / 2, 0, 0]} scale={[4.9, 1, 1.4]}>
-        <cylinderGeometry args={[1, 1, 4.2, 3]} />
-        {mat('#ddd5c4')}
-      </mesh>
-      {/* balanza de la justicia flotando */}
-      <Float speed={1.4} rotationIntensity={0.25} floatIntensity={0.8}>
-        <Scales position={[0, 10, 1]} />
+
+      {/* Balanza de la justicia (abogada en un banco), más pequeña, flotando sobre el ático */}
+      <Float speed={1.4} rotationIntensity={0.2} floatIntensity={0.5}>
+        <group scale={0.55}>
+          <Scales position={[0, 15.2, 2.8]} />
+        </group>
       </Float>
     </group>
   )
 }
 
 function Scales({ position }: { position: [number, number, number] }) {
-  const gold = <meshStandardMaterial color="#d4a72c" emissive="#d4a72c" emissiveIntensity={0.6} metalness={0.9} roughness={0.25} />
+  const gold = <meshStandardMaterial color="#d4a72c" emissive="#d4a72c" emissiveIntensity={0.5} metalness={0.3} roughness={0.35} />
   return (
     <group position={position}>
       <mesh>
