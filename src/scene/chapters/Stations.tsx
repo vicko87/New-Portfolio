@@ -1,7 +1,7 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Float, Sparkles } from '@react-three/drei'
-import { AdditiveBlending, CanvasTexture, Group, Mesh, SRGBColorSpace, type Vector3 } from 'three'
+import { AdditiveBlending, CanvasTexture, Group, SRGBColorSpace, type Vector3 } from 'three'
 import { projects, stops } from '../../content'
 import { THEME } from '../theme'
 import { frameAt, stationU } from '../track'
@@ -96,8 +96,12 @@ function Platform({ color, title, subtitle }: { color: string; title: string; su
         <boxGeometry args={[14, 0.05, 0.18]} />
         <meshBasicMaterial color={color} toneMapped={false} />
       </mesh>
-      <Lamp position={[-5.5, 0, 2.6]} />
-      <Lamp position={[5.5, 0, 2.6]} />
+      {/*
+        Farolas en los extremos del andén (x ±6.2), lejos de los postes del cartel (x ≈ ±2.1).
+        Antes estaban a ±5.5 y desde algunos ángulos la farola quedaba pegada al poste.
+      */}
+      <Lamp position={[-6.2, 0, 3.0]} />
+      <Lamp position={[6.2, 0, 3.0]} />
       {/* Cartel colgado, girado hacia el tren que llega */}
       <group position={[0, 0, 2.4]} rotation-y={-0.55}>
         <mesh position={[-2.4, 2.1, 0]}>
@@ -114,16 +118,32 @@ function Platform({ color, title, subtitle }: { color: string; title: string; su
   )
 }
 
+/**
+ * Farola de andén: poste, brazo hacia la vía (+z) y farol con pantalla oscura y bombilla
+ * pequeña debajo. Antes era una bola de luz encima de un palo: con el bloom se veía como
+ * una mancha blanca. Ahora el brillo es un punto pequeño, tapado por arriba por la pantalla.
+ */
 function Lamp({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
-      <mesh position={[0, 2.2, 0]}>
-        <cylinderGeometry args={[0.06, 0.08, 4.4]} />
+      <mesh position={[0, 2.15, 0]}>
+        <cylinderGeometry args={[0.06, 0.08, 4.3]} />
         <meshStandardMaterial color="#3a4360" />
       </mesh>
-      <mesh position={[0, 4.45, 0]}>
-        <sphereGeometry args={[0.22, 16, 16]} />
-        <meshBasicMaterial color={[5, 3.4, 1.4]} toneMapped={false} />
+      {/* Brazo */}
+      <mesh position={[0, 4.25, 0.32]}>
+        <boxGeometry args={[0.06, 0.06, 0.7]} />
+        <meshStandardMaterial color="#3a4360" />
+      </mesh>
+      {/* Pantalla del farol (cono abierto hacia abajo) */}
+      <mesh position={[0, 4.17, 0.65]}>
+        <cylinderGeometry args={[0.07, 0.26, 0.2, 16]} />
+        <meshStandardMaterial color="#1c2236" metalness={0.5} roughness={0.5} />
+      </mesh>
+      {/* Bombilla: color > 1 para que el bloom le dé un halo, pero pequeña */}
+      <mesh position={[0, 4.05, 0.65]}>
+        <sphereGeometry args={[0.1, 12, 12]} />
+        <meshBasicMaterial color={[4, 2.8, 1.2]} toneMapped={false} />
       </mesh>
     </group>
   )
@@ -136,14 +156,38 @@ const mat = (color: string, extra: Record<string, unknown> = {}) => (
 /* ------------------------------ 00 · salida ------------------------------ */
 
 function Departure() {
-  const hand = useRef<Mesh>(null!)
+  const hand = useRef<Group>(null!)
   useFrame((_, d) => void (hand.current.rotation.z -= d * 0.6))
   return (
     <group position={[0, 0, -1.5]}>
-      {/* Marquesina */}
+      {/*
+        Andén trasero: continúa el andén común (que empieza en z 0.3 de la estación = 1.8 aquí)
+        hacia atrás hasta la pared. Antes los postes de la marquesina se apoyaban en el suelo
+        vacío, detrás del andén, y la estación parecía flotar en la niebla.
+        Termina justo donde empieza el otro (sin solaparse): dos caras superiores a la misma
+        altura una encima de otra parpadearían (z-fighting).
+      */}
+      <mesh position={[0, 0.3, 0.15]}>
+        <boxGeometry args={[14, 0.6, 3.3]} />
+        <meshStandardMaterial color="#2a3049" roughness={0.9} />
+      </mesh>
+      {/* Pared del edificio de la estación, bajo el borde trasero de la marquesina */}
+      <mesh position={[0, 3.03, -1.3]}>
+        <boxGeometry args={[10, 4.85, 0.3]} />
+        {mat('#262d45')}
+      </mesh>
+      {/* Ventanas iluminadas (cálidas, como una sala de espera abierta de noche) */}
+      {[-1.6, 0.6, 2.8].map((x) => (
+        <mesh key={x} position={[x, 2.1, -1.13]}>
+          <planeGeometry args={[1.3, 1.7]} />
+          {/* Ámbar por debajo del umbral del bloom: luz cálida, no un rectángulo blanco */}
+          <meshBasicMaterial color={[1.0, 0.68, 0.32]} toneMapped={false} />
+        </mesh>
+      ))}
+      {/* Marquesina: postes sobre el andén trasero (desde y 0.6) y techo inclinado hacia la vía */}
       {[-4, 4].map((x) => (
-        <mesh key={x} position={[x, 2.6, 0]}>
-          <boxGeometry args={[0.25, 5.2, 0.25]} />
+        <mesh key={x} position={[x, 2.95, 0]}>
+          <boxGeometry args={[0.25, 4.7, 0.25]} />
           {mat('#2b344f')}
         </mesh>
       ))}
@@ -151,18 +195,30 @@ function Departure() {
         <boxGeometry args={[10, 0.2, 5]} />
         {mat('#232c45', { metalness: 0.4 })}
       </mesh>
-      {/* Reloj de estación (a 6.9 para que su borde inferior, 5.8, quede por encima del rótulo) */}
-      <group position={[0, 6.9, 0]}>
+      {/*
+        Reloj de estación colgado en la pared, a la izquierda de las ventanas (a la derecha lo
+        tapaba el cartel del andén visto de frente).
+        Antes flotaba encima del techo sin nada que lo sujetara, y con el blanco a 2.2 el bloom
+        lo convertía en una mancha. Ahora: marco oscuro, esfera más suave (1.0) y agujas.
+      */}
+      <group position={[-2.6, 4.25, -1.1]}>
         <mesh rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[1.1, 1.1, 0.25, 40]} />
-          <meshBasicMaterial color={[2.2, 2.05, 1.8]} toneMapped={false} />
+          <cylinderGeometry args={[0.85, 0.85, 0.08, 40]} />
+          <meshStandardMaterial color="#141a2b" metalness={0.6} roughness={0.4} />
         </mesh>
-        <mesh ref={hand} position={[0, 0, 0.15]}>
-          <boxGeometry args={[0.08, 1.6, 0.04]} />
-          <meshBasicMaterial color="#0b1020" />
+        <mesh rotation-x={Math.PI / 2} position={[0, 0, 0.03]}>
+          <cylinderGeometry args={[0.72, 0.72, 0.04, 40]} />
+          <meshBasicMaterial color={[1.0, 0.95, 0.84]} toneMapped={false} />
         </mesh>
-        <mesh position={[0, 0.3, 0.14]}>
-          <boxGeometry args={[0.1, 0.7, 0.04]} />
+        {/* Aguja: el grupo gira en el centro del reloj y la aguja sale de él (no gira por su mitad) */}
+        <group ref={hand} position={[0, 0, 0.07]}>
+          <mesh position={[0, 0.3, 0]}>
+            <boxGeometry args={[0.05, 0.62, 0.02]} />
+            <meshBasicMaterial color="#0b1020" />
+          </mesh>
+        </group>
+        <mesh position={[0, 0.2, 0.07]}>
+          <boxGeometry args={[0.07, 0.48, 0.02]} />
           <meshBasicMaterial color="#0b1020" />
         </mesh>
       </group>
