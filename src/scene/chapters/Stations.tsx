@@ -567,10 +567,15 @@ function facadeTextures(bays: number) {
   const H = 360
   const color = document.createElement('canvas')
   const glow = document.createElement('canvas')
-  color.width = glow.width = W
-  color.height = glow.height = H
+  // Calidad: el canvas real es SCALE veces más grande y ctx.scale() amplía todo lo que dibujamos.
+  // Así el código sigue usando las medidas "lógicas" (W × H) pero los arcos y marcos salen nítidos.
+  const SCALE = 2
+  color.width = glow.width = W * SCALE
+  color.height = glow.height = H * SCALE
   const c = color.getContext('2d')!
   const g = glow.getContext('2d')!
+  c.scale(SCALE, SCALE)
+  g.scale(SCALE, SCALE)
 
   // Pared crema; en el mapa emisivo, casi negra (un poco de "foco" para que se lea de noche).
   c.fillStyle = BANK_CREAM
@@ -635,7 +640,7 @@ function facadeTextures(bays: number) {
   const toTex = (cv: HTMLCanvasElement) => {
     const t = new CanvasTexture(cv)
     t.colorSpace = SRGBColorSpace
-    t.anisotropy = 4
+    t.anisotropy = 8 // nítida también vista de lado (desde el tren se ve en ángulo)
     return t
   }
   return { map: toTex(color), glow: toTex(glow) }
@@ -734,7 +739,7 @@ function Bank() {
             {white}
           </mesh>
           <mesh position={[0, 1.7, 0]}>
-            <cylinderGeometry args={[0.17, 0.2, 3.2, 16]} />
+            <cylinderGeometry args={[0.17, 0.2, 3.2, 32]} />
             {white}
           </mesh>
           <mesh position={[0, 3.36, 0]}>
