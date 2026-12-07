@@ -1,11 +1,12 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Float, Sparkles } from '@react-three/drei'
-import { AdditiveBlending, CanvasTexture, Group, SRGBColorSpace, type Vector3 } from 'three'
+import { AdditiveBlending, CanvasTexture, Group, RepeatWrapping, SRGBColorSpace, type Vector3 } from 'three'
 import { projects, stops } from '../../content'
 import { THEME } from '../theme'
 import { frameAt, stationU } from '../track'
 import { Sign } from '../props/Sign'
+import { onionProfile } from '../props/onion'
 
 /** La estación queda delante-izquierda del tren cuando para (el panel HTML va a la derecha). */
 const AHEAD = 18
@@ -235,38 +236,223 @@ function Departure() {
 
 /* ------------------------------ 01 · Moscú ------------------------------ */
 
-/** Torres con cúpulas de cebolla, inspiradas (no copiadas) en la arquitectura rusa. */
-function Moscow() {
-  const towers: { x: number; z: number; h: number; r: number; dome: string }[] = [
-    { x: 0, z: -3, h: 6, r: 1.1, dome: '#d4a72c' },
-    { x: -3.2, z: -2.2, h: 4.2, r: 0.8, dome: '#e0483e' },
-    { x: 3.2, z: -2.2, h: 4.6, r: 0.8, dome: '#2f9e6e' },
-    { x: -1.8, z: -4.6, h: 3.6, r: 0.7, dome: '#3a6bff' },
-    { x: 1.9, z: -4.6, h: 3.8, r: 0.7, dome: '#e0483e' },
-  ]
+/*
+ * Moscú: inspirada en la catedral de San Basilio (Plaza Roja): torres octogonales de ladrillo
+ * rojo con franjas y arcos blancos, una torre central con tejado en punta, y cúpulas de cebolla
+ * de colores con rayas en espiral o rombos, cada una con su cruz dorada.
+ * Todo es geometría propia y texturas dibujadas en <canvas> (0 KB de imágenes).
+ * De noche la catedral está "iluminada con focos": las texturas también van en emissiveMap.
+ */
+
+const BRICK = '#c4513a' // ladrillo rojo-anaranjado
+const WHITE_STONE = '#f2e8d8' // franjas y arcos de piedra blanca
+const GOLD = '#d4a72c'
+
+type DomePattern = { kind: 'spiral' | 'diamond'; colors: [string, string] }
+
+/** Las capillas que rodean la torre central (como en la foto: 4 grandes en las esquinas + 1 pequeña delante). */
+const CHAPELS: { x: number; z: number; h: number; r: number; dome: DomePattern }[] = [
+  { x: -2.8, z: -2.3, h: 3.4, r: 0.78, dome: { kind: 'spiral', colors: ['#2f5fc4', '#f2ece0'] } }, // azul y blanca
+  { x: 2.8, z: -2.3, h: 3.2, r: 0.78, dome: { kind: 'diamond', colors: ['#c83a32', '#2f8a5a'] } }, // roja y verde
+  { x: -2.6, z: -5.6, h: 3.8, r: 0.7, dome: { kind: 'spiral', colors: ['#2f8a5a', '#e0b23a'] } }, // verde y amarilla
+  { x: 2.6, z: -5.6, h: 3.6, r: 0.7, dome: { kind: 'spiral', colors: ['#e0b23a', '#c83a32'] } }, // amarilla y roja
+  { x: 0, z: -1.7, h: 2.0, r: 0.5, dome: { kind: 'diamond', colors: ['#3d9a5e', '#f0d37a'] } }, // la pequeña de delante
+]
+
+/** Canvas cuadrado → textura en sRGB que se repite (para poder dar vueltas a torres y cúpulas). */
+function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  draw(c.getContext('2d')!)
+  const tex = new CanvasTexture(c)
+  tex.colorSpace = SRGBColorSpace
+  tex.wrapS = tex.wrapT = RepeatWrapping
+  return tex
+}
+
+/**
+ * Rayas inclinadas. Las UV de LatheGeometry dan la vuelta a la cúpula (u) y suben por ella (v):
+ * rayas diagonales en la textura = ESPIRAL en la cúpula. El desplazamiento por fila hace que al
+ * llegar arriba las rayas hayan avanzado dos periodos: encaja consigo misma, sin costura.
+ */
+function spiralTexture([a, b]: [string, string]) {
+  return canvasTexture(256, (ctx) => {
+    const pairs = 6
+    const period = 256 / pairs
+    ctx.fillStyle = a
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.fillStyle = b
+    for (let y = 0; y < 256; y++) {
+      const shift = (y / 256) * period * 2
+      for (let k = -1; k <= pairs; k++) {
+        const x = (k * period + shift) % 256
+        ctx.fillRect(x, y, period / 2, 1)
+        ctx.fillRect(x - 256, y, period / 2, 1) // lo que sale por un lado entra por el otro
+      }
+    }
+  })
+}
+
+/** Rombos (tablero girado 45°), como las cúpulas "de piña" de la catedral. */
+function diamondTexture([a, b]: [string, string], cells = 8) {
+  return canvasTexture(256, (ctx) => {
+    const p = 256 / cells
+    for (let y = 0; y < 256; y += 2) {
+      for (let x = 0; x < 256; x += 2) {
+        // dos familias de diagonales (x+y y x−y): su paridad combinada dibuja rombos
+        const odd = (Math.floor((x + y) / p) + Math.floor((x - y + 256) / p)) % 2
+        ctx.fillStyle = odd ? b : a
+        ctx.fillRect(x, y, 2, 2)
+      }
+    }
+  })
+}
+
+/** Ladrillo con franjas blancas arriba y abajo y una fila de arcos blancos (para torres y base). */
+function brickTexture() {
+  return canvasTexture(256, (ctx) => {
+    ctx.fillStyle = BRICK
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.fillStyle = WHITE_STONE
+    ctx.fillRect(0, 0, 256, 18)
+    ctx.fillRect(0, 238, 256, 18)
+    ctx.fillRect(0, 120, 256, 8)
+    // dos arcos (ventanas ciegas) por textura: con repeat ×4 salen 8, uno por cara de la torre
+    ctx.strokeStyle = WHITE_STONE
+    ctx.lineWidth = 9
+    for (const cx of [64, 192]) {
+      ctx.beginPath()
+      ctx.moveTo(cx - 34, 220)
+      ctx.lineTo(cx - 34, 175)
+      ctx.arc(cx, 175, 34, Math.PI, 0)
+      ctx.lineTo(cx + 34, 220)
+      ctx.stroke()
+      // arco "kokoshnik" (en forma de llama) en la parte de arriba
+      ctx.beginPath()
+      ctx.moveTo(cx - 40, 110)
+      ctx.quadraticCurveTo(cx - 40, 50, cx, 34)
+      ctx.quadraticCurveTo(cx + 40, 50, cx + 40, 110)
+      ctx.stroke()
+    }
+  })
+}
+
+const domeTexture = (d: DomePattern) => (d.kind === 'spiral' ? spiralTexture(d.colors) : diamondTexture(d.colors))
+
+/** Material "iluminado con focos": la textura también brilla un poco (emissiveMap) para leerse de noche. */
+function Lit({ map, glow = 0.3, metal = 0.1 }: { map: CanvasTexture; glow?: number; metal?: number }) {
+  return <meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={glow} roughness={0.55} metalness={metal} />
+}
+
+/** Cruz dorada (dos barras). */
+function GoldCross({ y }: { y: number }) {
+  return (
+    <group position={[0, y, 0]}>
+      <mesh position={[0, 0.3, 0]}>
+        <boxGeometry args={[0.06, 0.6, 0.06]} />
+        <meshStandardMaterial color={GOLD} metalness={0.8} roughness={0.3} emissive={GOLD} emissiveIntensity={0.3} />
+      </mesh>
+      <mesh position={[0, 0.42, 0]}>
+        <boxGeometry args={[0.3, 0.05, 0.05]} />
+        <meshStandardMaterial color={GOLD} metalness={0.8} roughness={0.3} emissive={GOLD} emissiveIntensity={0.3} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Cúpula de cebolla (perfil de onion.ts girado con LatheGeometry) + cruz. `y` = altura del cuello. */
+function OnionDome({ r, y, map }: { r: number; y: number; map: CanvasTexture }) {
+  const h = r * 2.5
+  const profile = useMemo(() => onionProfile(r, h), [r, h])
+  return (
+    <group position={[0, y, 0]}>
+      <mesh>
+        <latheGeometry args={[profile, 32]} />
+        <Lit map={map} glow={0.35} metal={0.25} />
+      </mesh>
+      <GoldCross y={h - 0.05} />
+    </group>
+  )
+}
+
+/** Torre octogonal de ladrillo con remate blanco y su cúpula. */
+function Chapel({ h, r, dome, brick }: { h: number; r: number; dome: CanvasTexture; brick: CanvasTexture }) {
   return (
     <group>
-      <mesh position={[0, 0.6, -3.4]}>
-        <boxGeometry args={[9, 1.2, 4.6]} />
-        {mat('#d9cfc0')}
+      <mesh position={[0, h / 2, 0]}>
+        <cylinderGeometry args={[r * 0.92, r, h, 8]} />
+        <Lit map={brick} glow={0.22} />
       </mesh>
-      {towers.map((t, i) => (
-        <group key={i} position={[t.x, 1.2, t.z]}>
-          <mesh position={[0, t.h / 2, 0]}>
-            <cylinderGeometry args={[t.r * 0.8, t.r, t.h, 16]} />
-            {mat('#e9e1d3')}
-          </mesh>
-          {/* cúpula de cebolla = esfera estirada + punta */}
-          <mesh position={[0, t.h + t.r * 0.9, 0]} scale={[1, 1.35, 1]}>
-            <sphereGeometry args={[t.r * 1.05, 20, 16]} />
-            <meshStandardMaterial color={t.dome} emissive={t.dome} emissiveIntensity={0.35} roughness={0.35} metalness={0.4} />
-          </mesh>
-          <mesh position={[0, t.h + t.r * 2.6, 0]}>
-            <coneGeometry args={[t.r * 0.35, t.r * 1.4, 12]} />
-            <meshStandardMaterial color="#d4a72c" metalness={0.8} roughness={0.3} />
-          </mesh>
+      {/* cornisa blanca donde arranca la cúpula */}
+      <mesh position={[0, h + 0.06, 0]}>
+        <cylinderGeometry args={[r * 1.0, r * 1.0, 0.12, 8]} />
+        {mat(WHITE_STONE)}
+      </mesh>
+      {/* la cúpula es más ancha que la torre (bulbo 1,4 × 0,85 ≈ 1,2 r): así se ve "cebolla" */}
+      <OnionDome r={r * 0.85} y={h + 0.12} map={dome} />
+    </group>
+  )
+}
+
+function Moscow() {
+  const tex = useMemo(() => {
+    const brick = brickTexture()
+    brick.repeat.set(4, 1) // 2 arcos por textura × 4 = 8 caras
+    const wall = brickTexture()
+    wall.repeat.set(5, 0.6) // base larga y baja: más arcos, menos altos
+    const tent = diamondTexture([BRICK, WHITE_STONE], 6)
+    tent.repeat.set(4, 3)
+    return { brick, wall, tent, gold: spiralTexture([GOLD, '#f0d37a']), domes: CHAPELS.map((c) => domeTexture(c.dome)) }
+  }, [])
+  useEffect(
+    () => () => [tex.brick, tex.wall, tex.tent, tex.gold, ...tex.domes].forEach((t) => t.dispose()),
+    [tex],
+  )
+
+  return (
+    <group>
+      {/* Base: galería de ladrillo con arcos blancos y cornisa */}
+      <mesh position={[0, 0.7, -3.9]}>
+        <boxGeometry args={[9.4, 1.4, 5.6]} />
+        <Lit map={tex.wall} glow={0.2} />
+      </mesh>
+      <mesh position={[0, 1.44, -3.9]}>
+        <boxGeometry args={[9.6, 0.1, 5.8]} />
+        {mat(WHITE_STONE)}
+      </mesh>
+
+      {/* Torre central: dos cuerpos octogonales + tejado en punta a rombos + cebollita dorada */}
+      <group position={[0, 1.5, -3.9]}>
+        <mesh position={[0, 1.7, 0]}>
+          <cylinderGeometry args={[1.05, 1.15, 3.4, 8]} />
+          <Lit map={tex.brick} glow={0.22} />
+        </mesh>
+        <mesh position={[0, 3.45, 0]}>
+          <cylinderGeometry args={[1.14, 1.14, 0.12, 8]} />
+          {mat(WHITE_STONE)}
+        </mesh>
+        <mesh position={[0, 4.0, 0]}>
+          <cylinderGeometry args={[0.92, 0.98, 1.0, 8]} />
+          <Lit map={tex.brick} glow={0.22} />
+        </mesh>
+        <mesh position={[0, 4.5 + 1.9, 0]}>
+          <coneGeometry args={[0.95, 3.8, 8]} />
+          <Lit map={tex.tent} glow={0.25} />
+        </mesh>
+        <mesh position={[0, 8.45, 0]}>
+          <cylinderGeometry args={[0.18, 0.2, 0.4, 8]} />
+          {mat(GOLD, { metalness: 0.7 })}
+        </mesh>
+        <OnionDome r={0.24} y={8.6} map={tex.gold} />
+      </group>
+
+      {/* Capillas alrededor */}
+      {CHAPELS.map((c, i) => (
+        <group key={i} position={[c.x, 1.5, c.z]}>
+          <Chapel h={c.h} r={c.r} dome={tex.domes[i]} brick={tex.brick} />
         </group>
       ))}
+
       {/* nieve */}
       <Sparkles count={120} scale={[18, 10, 12]} position={[0, 5, -1]} size={3} speed={0.35} color="#ffffff" opacity={0.8} />
     </group>
