@@ -9,6 +9,7 @@ import { fpsBounds, stepDown } from './quality'
 import { Track } from './props/Track'
 import { Train } from './props/Train'
 import { MapGround } from './props/MapGround'
+import { CityLabels } from './props/CityLabels'
 import { SkyDome } from './props/SkyDome'
 import { CityBeacons } from './props/CityBeacons'
 import { Stations } from './chapters/Stations'
@@ -113,6 +114,7 @@ function World({ onFallback, onReady }: WorldProps) {
         <Stations />
         <CityBeacons />
         <MapGround />
+        <CityLabels />
         <Sparkles
           count={500}
           scale={[MAP_BOUNDS.maxX - MAP_BOUNDS.minX, 16, MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ]}

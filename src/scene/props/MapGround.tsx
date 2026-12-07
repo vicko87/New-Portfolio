@@ -83,7 +83,7 @@ const routeSamples = Array.from({ length: 500 }, (_, i) => {
  * la parte de arriba de las letras apunta hacia donde va el tren y la línea base
  * va hacia su derecha.
  */
-function labelAngle([x, z]: Pt) {
+export function labelAngle([x, z]: Pt) {
   let best = routeSamples[0]
   let bestD = Infinity
   for (const s of routeSamples) {
@@ -175,7 +175,7 @@ function drawMap(canvas: HTMLCanvasElement) {
     })
   }
 
-  // Ciudades: punto ámbar + nombre.
+  // Ciudades: punto ámbar. El nombre NO va aquí (saldría borroso): lo pinta CityLabels.tsx.
   for (const n of ROUTE) {
     if (!n.city) continue
     const [x, z] = n.pos
@@ -188,7 +188,6 @@ function drawMap(canvas: HTMLCanvasElement) {
     ctx.beginPath()
     ctx.arc(x, z, 1.3, 0, Math.PI * 2)
     ctx.fill()
-    drawText(ctx, k, n.city.toUpperCase(), [x, z], { size: 4.2, color: MAP.city, spacing: 0.3, offset: 9 })
   }
 }
 
