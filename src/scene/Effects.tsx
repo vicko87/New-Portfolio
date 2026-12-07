@@ -1,4 +1,4 @@
-import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { UnsignedByteType } from 'three'
 
 /**
@@ -24,14 +24,6 @@ export function Effects() {
       <Bloom luminanceThreshold={0.85} luminanceSmoothing={0.15} intensity={1.2} />
       {/* Viñeta más suave que antes (0.7): la noche clara gana luz y no queremos robársela. */}
       <Vignette offset={0.25} darkness={0.55} />
-      {/*
-        SMAA = suavizado de bordes ("antialiasing") como filtro de imagen: busca bordes en la
-        imagen final y los difumina un poco. Sin él, las aristas (andén, verja, cornisas) salen
-        en "dientes de sierra", porque el canvas va con antialias: false y multisampling 0.
-        Es mucho más barato que MSAA (que renderiza varias muestras por píxel): importa en
-        portátiles con gráfica integrada.
-      */}
-      <SMAA />
     </EffectComposer>
   )
 }
