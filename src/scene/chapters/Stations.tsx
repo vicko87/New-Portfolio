@@ -4,6 +4,7 @@ import { Sparkles } from '@react-three/drei'
 import {
   AdditiveBlending,
   CanvasTexture,
+  DoubleSide,
   Group,
   InstancedMesh,
   Object3D,
@@ -16,10 +17,22 @@ import { THEME } from '../theme'
 import { frameAt, stationU } from '../track'
 import { Sign } from '../props/Sign'
 import { onionProfile } from '../props/onion'
+import { frondGeometry } from '../props/palm'
 
 /** La estación queda delante-izquierda del tren cuando para (el panel HTML va a la derecha). */
 const AHEAD = 18
 const SIDE = 9
+/**
+ * Excepciones por estación. En Barcelona (índice 3) la vía gira fuerte justo después de la
+ * parada y vuelve a pasar por donde estaría la estación: con AHEAD 18 la cruzaba en diagonal
+ * (el tren atravesaba la tienda). Como la vía tuerce a la izquierda, el hueco libre que se ve
+ * desde la cámara queda por delante, a la DERECHA de la vía: ahí la ponemos (side negativo) y
+ * la giramos para que mire al tren parado (faceTrain). Medido recorriendo toda la curva: la vía
+ * queda a unas 7 unidades del andén y del edificio.
+ */
+const PLACEMENT_OVERRIDE: Record<number, { ahead: number; side: number; faceTrain?: boolean }> = {
+  3: { ahead: 26, side: 0, faceTrain: true },
+}
 
 /**
  * Coordenadas LOCALES de cada estación:
@@ -32,8 +45,10 @@ export function Stations() {
     () =>
       stops.map((_, i) => {
         const f = frameAt(stationU[i])
-        const pos = f.p.clone().addScaledVector(f.tan, AHEAD).addScaledVector(f.left, SIDE)
-        const facing = pos.clone().sub(f.left) // el eje +z local mira hacia la vía
+        const { ahead, side, faceTrain } = PLACEMENT_OVERRIDE[i] ?? { ahead: AHEAD, side: SIDE }
+        const pos = f.p.clone().addScaledVector(f.tan, ahead).addScaledVector(f.left, side)
+        // el eje +z local mira hacia la vía (o, con faceTrain, hacia donde para el tren)
+        const facing = faceTrain ? f.p.clone() : pos.clone().sub(f.left)
         return { pos, facing }
       }),
     [],
@@ -842,19 +857,75 @@ function Business() {
   )
 }
 
+/*
+ * PALMERA
+ *  - Tronco: 9 tramos apilados a lo largo de una curva suave (x = curva · s²), cada uno algo
+ *    más estrecho arriba que abajo y alternando dos marrones → los "anillos" del tronco.
+ *  - Copa: hojas de verdad (ver props/palm.ts): 7 largas que caen y 4 cortas más erguidas,
+ *    con un pequeño giro irregular para que no parezca un ventilador perfecto.
+ *  - Cocos: 3 esferas bajo la copa.
+ * Las hojas llevan un poco de emisivo verde: de noche, sin él, se veían casi negras.
+ */
+const PALM_H = 6.5
+const PALM_SEGMENTS = 9
+const FROND_GREENS = ['#3f9a63', '#2f7f52']
+const LOWER_FRONDS = 7
+const UPPER_FRONDS = 4
+
 function Palm({ position, lean = 0.12 }: { position: [number, number, number]; lean?: number }) {
+  const fronds = useMemo(() => ({ long: frondGeometry(3.2), short: frondGeometry(2.2) }), [])
+  useEffect(() => () => (fronds.long.dispose(), fronds.short.dispose()), [fronds])
+
+  // La curva del tronco va hacia el mismo lado que la inclinación (lean > 0 → hacia −x).
+  const curve = -lean * 1.6 * PALM_H
+  const trunk = Array.from({ length: PALM_SEGMENTS }, (_, k) => {
+    const s = (k + 0.5) / PALM_SEGMENTS
+    return {
+      x: curve * s * s,
+      y: s * PALM_H,
+      tilt: -Math.atan((2 * curve * s) / PALM_H), // inclinación = pendiente de la curva
+      r: 0.24 - 0.09 * s,
+    }
+  })
+  const top: [number, number, number] = [curve, PALM_H, 0]
+
   return (
-    <group position={position} rotation-z={lean}>
-      <mesh position={[0, 3, 0]}>
-        <cylinderGeometry args={[0.16, 0.26, 6, 8]} />
-        {mat('#6b4f3a')}
-      </mesh>
-      {Array.from({ length: 7 }, (_, i) => (
-        <mesh key={i} position={[0, 6, 0]} rotation={[0.9, (i / 7) * Math.PI * 2, 0]}>
-          <coneGeometry args={[0.5, 3.4, 4]} />
-          {mat('#2f7d55')}
+    <group position={position} rotation-z={lean * 0.4}>
+      {trunk.map((t, k) => (
+        <mesh key={k} position={[t.x, t.y, 0]} rotation-z={t.tilt}>
+          <cylinderGeometry args={[t.r * 0.86, t.r, (PALM_H / PALM_SEGMENTS) * 1.08, 10]} />
+          {mat(k % 2 ? '#6e5038' : '#5a412e', { roughness: 0.95 })}
         </mesh>
       ))}
+      <group position={top}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 2.1) * 0.2, -0.25, Math.sin(i * 2.1) * 0.2]}>
+            <sphereGeometry args={[0.15, 10, 8]} />
+            {mat('#4a3424')}
+          </mesh>
+        ))}
+        {Array.from({ length: LOWER_FRONDS + UPPER_FRONDS }, (_, i) => {
+          const upper = i >= LOWER_FRONDS
+          const n = upper ? UPPER_FRONDS : LOWER_FRONDS
+          const k = upper ? i - LOWER_FRONDS : i
+          // ángulo alrededor del tronco + un desorden fijo (seno) para que no sea simétrica
+          const yaw = (k / n) * Math.PI * 2 + (upper ? 0.45 : 0) + Math.sin(i * 7.3) * 0.18
+          const pitch = upper ? 0.45 : -0.05 + Math.sin(i * 3.1) * 0.1
+          return (
+            <group key={i} rotation={[0, yaw, pitch]}>
+              <mesh geometry={upper ? fronds.short : fronds.long}>
+                <meshStandardMaterial
+                  color={FROND_GREENS[i % 2]}
+                  emissive={FROND_GREENS[i % 2]}
+                  emissiveIntensity={0.18}
+                  roughness={0.8}
+                  side={DoubleSide}
+                />
+              </mesh>
+            </group>
+          )
+        })}
+      </group>
     </group>
   )
 }
