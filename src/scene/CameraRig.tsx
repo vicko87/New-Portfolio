@@ -115,7 +115,7 @@ export function CameraRig() {
 
     // Progreso del viaje para el HUD: 0 en el andén de salida, 1 en la última parada
     // (la vía empieza un poco antes del andén para que quepan los vagones).
-    const progress = (u - stationU[0]) / (1 - stationU[0])
+    const progress = (u - stationU[0]) / (stationU[stationU.length - 1] - stationU[0])
 
     journey.publish({ offset, u: progress, speed: speed.current, x: f.p.x, z: f.p.z, ...near })
   })

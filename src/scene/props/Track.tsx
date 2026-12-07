@@ -65,48 +65,19 @@ export function Track() {
 }
 
 /**
- * FIN DE LÍNEA
- * La curva acaba justo donde para el tren en la última estación, pero el andén está 18
- * unidades más adelante (las estaciones van "por delante" del tren para que la cámara las vea).
- * Sin esto la vía se cortaba antes de llegar al andén. La prolongamos en línea recta, en la
- * dirección final de la curva, y la cerramos con una topera (el tope de las estaciones
- * terminales) con su luz roja.
+ * TOPERA (fin de línea): el tope rojo de las estaciones terminales, con su luz roja.
+ * Va en el último punto de la vía (u = 1). La vía llega hasta aquí porque track.ts la
+ * prolonga en recta después de la última ciudad, y el tren para un poco antes (END_RUN).
  */
-const END_EXTENSION = 30
-
 function TrackEnd() {
   const { p, tan } = useMemo(() => frameAt(1), [])
   const target = useMemo(() => p.clone().add(tan), [p, tan])
-  const sleeperCount = Math.floor(END_EXTENSION / SLEEPER_GAP)
-  const sleepers = useRef<InstancedMesh>(null!)
-
-  useLayoutEffect(() => {
-    const dummy = new Object3D()
-    for (let i = 0; i < sleeperCount; i++) {
-      dummy.position.set(0, 0.05, (i + 1) * SLEEPER_GAP)
-      dummy.updateMatrix()
-      sleepers.current.setMatrixAt(i, dummy.matrix)
-    }
-    sleepers.current.instanceMatrix.needsUpdate = true
-    sleepers.current.computeBoundingSphere()
-  }, [sleeperCount])
 
   return (
-    // Grupo en el final de la vía mirando hacia delante: dentro, +z = dirección del tren
-    // (igual que cada traviesa de la vía principal, que también "mira" por la tangente).
+    // Grupo en el final de la vía mirando hacia delante: dentro, +z = dirección del tren.
     <group position={[p.x, 0, p.z]} ref={(g) => g?.lookAt(target.x, 0, target.z)}>
-      {[RAIL_GAUGE, -RAIL_GAUGE].map((x) => (
-        <mesh key={x} position={[x, 0.18, END_EXTENSION / 2]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.07, 0.07, END_EXTENSION, 4]} />
-          <meshStandardMaterial color={THEME.rail} metalness={0.8} roughness={0.35} />
-        </mesh>
-      ))}
-      <instancedMesh ref={sleepers} args={[undefined, undefined, sleeperCount]}>
-        <boxGeometry args={[2.2, 0.1, 0.35]} />
-        <meshStandardMaterial color={THEME.sleeper} roughness={1} />
-      </instancedMesh>
       {/* Topera: dos postes, viga roja con franjas blancas y una luz roja encima */}
-      <group position={[0, 0, END_EXTENSION + 0.4]}>
+      <group position={[0, 0, 0.4]}>
         {[-0.9, 0.9].map((x) => (
           <mesh key={x} position={[x, 0.45, 0]}>
             <boxGeometry args={[0.2, 0.9, 0.2]} />

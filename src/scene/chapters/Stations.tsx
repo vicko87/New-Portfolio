@@ -29,9 +29,13 @@ const SIDE = 9
  * desde la cámara queda por delante, a la DERECHA de la vía: ahí la ponemos (side negativo) y
  * la giramos para que mire al tren parado (faceTrain). Medido recorriendo toda la curva: la vía
  * queda a unas 7 unidades del andén y del edificio.
+ *
+ * En la última estación (AI developer, índice 5) el tren entra hasta el fondo y para cerca de
+ * la topera (END_RUN, ver track.ts): el andén va junto al tren, no 18 unidades por delante.
  */
 const PLACEMENT_OVERRIDE: Record<number, { ahead: number; side: number; faceTrain?: boolean }> = {
   3: { ahead: 26, side: 0, faceTrain: true },
+  5: { ahead: 2, side: SIDE },
 }
 
 /**
