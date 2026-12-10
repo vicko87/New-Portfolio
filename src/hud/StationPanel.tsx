@@ -1,4 +1,4 @@
-import type { TouchEvent, WheelEvent } from 'react'
+import { useEffect, useState, type TouchEvent, type WheelEvent } from 'react'
 import { profile, projects, stops, type Stop } from '../content'
 import { journey, useStop } from '../store'
 import { DeparturesBoard } from './DeparturesBoard'
@@ -129,11 +129,43 @@ function ContactLinks() {
     <div id="contact" className="pointer-events-auto mt-5 scroll-mb-4 rounded-md border-t border-dim/20 pt-4">
       <h3 className="hud-label mb-3 text-lamp!">Contact · let's talk</h3>
       <div className="flex flex-wrap gap-2">
-        {links.email && <a className={btn} href={`mailto:${links.email}`}>Email</a>}
+        {links.email && <CopyEmail email={links.email} className={btn} />}
         <a className={btn} href={links.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a>
         <a className={btn} href={links.github} target="_blank" rel="noreferrer">GitHub ↗</a>
         {links.cv && <a className={btn} href={links.cv} target="_blank" rel="noreferrer">CV (PDF) ↗</a>}
       </div>
     </div>
+  )
+}
+
+/**
+ * Botón de email que COPIA la dirección en vez de abrir un programa de correo.
+ * Un enlace mailto: abre el programa de correo por defecto del ordenador (en Windows suele ser
+ * Correo/Outlook de Microsoft aunque la persona use Gmail en el navegador), y mucha gente lo
+ * cierra sin escribir. Copiando, cada uno lo pega en el correo que usa.
+ * Si el navegador no deja copiar (página sin HTTPS, permisos), abrimos mailto: como plan B.
+ */
+function CopyEmail({ email, className }: { email: string; className: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(email)
+      setCopied(true)
+    } catch {
+      window.location.href = `mailto:${email}`
+    }
+  }
+
+  return (
+    <button type="button" className={className} onClick={copy} title={email} aria-label={`Copy email ${email}`}>
+      {/* aria-live: el lector de pantalla anuncia "Email copied" al pulsar */}
+      <span aria-live="polite">{copied ? 'Email copied ✓' : 'Copy email'}</span>
+    </button>
   )
 }
