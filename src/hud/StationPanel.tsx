@@ -94,31 +94,55 @@ function Intro() {
 }
 
 function StationText({ stop, isLast, visible }: { stop: Stop; isLast: boolean; visible: boolean }) {
+  /*
+   * En el teléfono el panel empieza PLEGADO: solo etapa, título y lugar/años, y un botón
+   * "Read more" para ver el resto. Así se ve la estación y el viaje, no solo texto.
+   * En el ordenador (sm, ≥ 640 px) siempre está abierto: `hidden sm:block` muestra el cuerpo
+   * aunque `open` sea false, y el botón lleva `sm:hidden`.
+   * Al irse de la estación se vuelve a plegar (useEffect con `visible`).
+   */
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!visible) setOpen(false)
+  }, [visible])
+  const bodyId = `station-body-${stop.id}`
+
   return (
     // 85 % y no 70 %: sobre lo más claro del cielo (el halo de la luna), el texto gris (dim)
     // solo llega al contraste AA (4.5:1) a partir de ~85 %. Lo comprueba palette.test.ts.
-    <div className="rounded-lg border border-dim/20 bg-night/85 p-5 backdrop-blur-sm sm:p-6">
+    <div className="rounded-lg border border-dim/20 bg-night/85 p-4 backdrop-blur-sm sm:p-6">
       <p className="hud-label" style={{ color: stop.color }}>
         {stop.chapter}
       </p>
-      <h2 className="mt-3 text-2xl font-semibold sm:text-3xl">{stop.title}</h2>
+      <h2 className="mt-2 text-xl font-semibold sm:mt-3 sm:text-3xl">{stop.title}</h2>
       <p className="hud-label mt-2">
         {stop.place}
         {stop.years && ` · ${stop.years}`}
       </p>
-      {stop.body.map((p) => (
-        <p key={p} className={isLast ? 'mt-2 text-sm text-ink/90' : 'mt-3 text-ink/90'}>
-          {p}
-        </p>
-      ))}
-      {isLast && (
-        <div className="mt-4 border-t border-dim/20 pt-3">
-          <h3 className="hud-label mb-3 text-lamp!">Departures — selected work · {projects.length} projects</h3>
-          {/* key: al volver a ser visible se monta de nuevo y repite la animación de paletas */}
-          <DeparturesBoard key={String(visible)} animate={visible} />
-          <ContactLinks />
-        </div>
-      )}
+      <button
+        type="button"
+        className="hud-label mt-3 text-lamp! sm:hidden"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? 'Show less ▴' : isLast ? 'Read more · projects · contact ▾' : 'Read more ▾'}
+      </button>
+      <div id={bodyId} className={`${open ? 'block' : 'hidden'} sm:block`}>
+        {stop.body.map((p) => (
+          <p key={p} className={isLast ? 'mt-2 text-sm text-ink/90' : 'mt-3 text-ink/90'}>
+            {p}
+          </p>
+        ))}
+        {isLast && (
+          <div className="mt-4 border-t border-dim/20 pt-3">
+            <h3 className="hud-label mb-3 text-lamp!">Departures — selected work · {projects.length} projects</h3>
+            {/* key: al volver a ser visible se monta de nuevo y repite la animación de paletas */}
+            <DeparturesBoard key={String(visible)} animate={visible} />
+            <ContactLinks />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
