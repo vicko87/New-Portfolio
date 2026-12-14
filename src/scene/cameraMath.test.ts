@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { SWAY, speedFactor, sway } from './cameraMath'
+import { BASE_FOV, MAX_FOV, baseFov, SWAY, speedFactor, sway } from './cameraMath'
+
+describe('campo de visión según la forma de la pantalla (baseFov)', () => {
+  it('en pantalla horizontal (ordenador) se queda como siempre', () => {
+    expect(baseFov(1440 / 900)).toBe(BASE_FOV)
+    expect(baseFov(1)).toBe(BASE_FOV)
+  })
+  it('en vertical (teléfono) se abre para ver más a los lados', () => {
+    expect(baseFov(390 / 844)).toBeGreaterThan(BASE_FOV)
+  })
+  it('nunca pasa del máximo (evita el efecto ojo de pez)', () => {
+    expect(baseFov(0.3)).toBe(MAX_FOV)
+  })
+  it('cuanto más estrecha la pantalla, más abierto (hasta el máximo)', () => {
+    expect(baseFov(0.75)).toBeLessThan(baseFov(0.6))
+  })
+})
 
 describe('balanceo de vagón', () => {
   it('parado no se mueve', () => {

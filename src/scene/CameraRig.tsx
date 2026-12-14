@@ -6,7 +6,8 @@ import { easing } from 'maath'
 import { journey } from '../store'
 import { nearestStop } from '../lib/route'
 import { frameAt, offsetToTrack, stationU, trackLength } from './track'
-import { speedFactor, sway, type Sway } from './cameraMath'
+import { baseFov, speedFactor, sway, type Sway } from './cameraMath'
+import { stationPlacements } from './stationPlacement'
 
 /**
  * Cámara detrás, por encima y un poco a la derecha del tren, mirando por delante.
@@ -21,6 +22,9 @@ const CAM_RIGHT = 3.5
 const LOOK_AHEAD = 22
 const STATION_LIFT = 3
 const STATION_BACK = 3
+/** Solo en pantallas verticales y parados en estación: cuánto se gira la mirada hacia ella. */
+const PORTRAIT_LOOK_AT = 0.85
+const PORTRAIT_LOOK_DOWN = 4
 /** Convierte "unidades de vía por segundo" en km/h para el HUD (valor decorativo). */
 const KMH_PER_UNIT = 1.5
 const MAX_KMH = 320
@@ -88,6 +92,15 @@ export function CameraRig() {
     desired.y += CAM_HEIGHT + STATION_LIFT * lift
     lookTarget.copy(f.p).addScaledVector(f.tan, LOOK_AHEAD)
     lookTarget.y += 1.2
+    // Teléfono en vertical y parados: la pantalla es tan estrecha que la estación (a un lado
+    // de la vía) se salía del encuadre. Movemos la mirada PORTRAIT_LOOK_AT del camino hacia la
+    // estación (lerp = mezcla: 0 = sin cambio, 1 = mirar justo a la estación) y algo más abajo:
+    // así la escena sube en la pantalla y queda por encima del panel de texto, que en móvil va
+    // en la mitad inferior (ver StationPanel). En el ordenador no cambia nada.
+    if (lift && state.size.width < state.size.height) {
+      lookTarget.lerp(stationPlacements[near.stop].pos, PORTRAIT_LOOK_AT)
+      lookTarget.y = 1.2 - PORTRAIT_LOOK_DOWN
+    }
 
     // Velocidad = cuánto avanzó el tren desde el frame anterior, suavizada.
     const raw = (Math.abs(u - lastU.current) / Math.max(delta, 1e-3)) * trackLength * KMH_PER_UNIT
@@ -109,8 +122,10 @@ export function CameraRig() {
     state.camera.rotateZ(s.roll)
 
     // "Efecto velocidad": el campo de visión se abre un poco cuando el tren acelera.
+    // La base depende de la forma de la pantalla (más abierta en un teléfono vertical, ver baseFov).
     const cam = state.camera as PerspectiveCamera
-    easing.damp(cam, 'fov', 50 + Math.min(speed.current / MAX_KMH, 1) * 12, 0.4, delta)
+    const fov = baseFov(state.size.width / state.size.height) + Math.min(speed.current / MAX_KMH, 1) * 12
+    easing.damp(cam, 'fov', fov, 0.4, delta)
     cam.updateProjectionMatrix()
 
     // Progreso del viaje para el HUD: 0 en el andén de salida, 1 en la última parada

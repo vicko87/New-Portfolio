@@ -35,7 +35,7 @@ export function Gauges() {
   return (
     <>
       {/* Abajo izquierda: KM y velocidad */}
-      <div className="absolute bottom-20 left-4 flex gap-5 sm:left-6 sm:gap-8" aria-hidden>
+      <div className="absolute bottom-11 left-4 flex gap-5 sm:bottom-20 sm:left-6 sm:gap-8" aria-hidden>
         <Gauge label="KM">
           <span ref={km} className="text-xl sm:text-3xl" />
         </Gauge>
@@ -45,7 +45,7 @@ export function Gauges() {
       </div>
 
       {/* Abajo derecha: estación, próxima parada y progreso (en móvil solo el progreso) */}
-      <div className="absolute bottom-20 right-4 flex flex-col items-end gap-3 text-right sm:right-6" aria-hidden>
+      <div className="absolute bottom-11 right-4 flex flex-col items-end gap-3 text-right sm:bottom-20 sm:right-6" aria-hidden>
         <div className="hidden gap-8 sm:flex">
           <Gauge label="Station">
             <span ref={station} className="text-sm text-lamp" />

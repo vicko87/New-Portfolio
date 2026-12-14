@@ -25,15 +25,18 @@ export function StationPanel() {
             onWheel={i === 0 ? undefined : onPanelWheel}
             onTouchStart={i === 0 ? undefined : onPanelTouchStart}
             onTouchMove={i === 0 ? undefined : onPanelTouchMove}
+            // Teléfono (por defecto): panel abajo, de lado a lado y como mucho el 42 % de la
+            // altura, con su propio scroll → la mitad de arriba queda libre para ver la estación.
+            // Desde sm (≥ 640 px, ordenador/tablet): como siempre, a la derecha y arriba.
             className={`absolute transition-all duration-700 ease-out ${
               visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
             } ${
               i === 0
-                ? 'left-4 top-[28%] max-w-2xl sm:left-10'
-                : `panel-scroll right-4 top-24 max-h-[calc(100vh-17rem)] overflow-y-auto overscroll-contain sm:right-6 ${
+                ? 'inset-x-3 bottom-24 sm:inset-x-auto sm:bottom-auto sm:left-10 sm:top-[28%] sm:max-w-2xl'
+                : `panel-scroll inset-x-3 bottom-24 max-h-[42vh] overflow-y-auto overscroll-contain sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-24 sm:max-h-[calc(100vh-17rem)] ${
                     visible ? 'pointer-events-auto' : 'pointer-events-none'
                   } ${
-                    i === stops.length - 1 ? 'w-[min(38rem,calc(100vw-2rem))]' : 'w-[min(32rem,calc(100vw-2rem))]'
+                    i === stops.length - 1 ? 'sm:w-[min(38rem,calc(100vw-2rem))]' : 'sm:w-[min(32rem,calc(100vw-2rem))]'
                   }`
             }`}
           >
@@ -80,7 +83,7 @@ function Intro() {
     // franja ámbar del cielo y sin fondo el texto no se leía (es la primera pantalla).
     <div className="rounded-lg bg-night/85 p-5 backdrop-blur-sm sm:p-6">
       <p className="hud-label text-lamp!">{stops[0].chapter}</p>
-      <h1 className="mt-4 text-5xl font-semibold leading-none tracking-tight sm:text-7xl">{profile.name}</h1>
+      <h1 className="mt-4 text-4xl font-semibold leading-none tracking-tight sm:text-7xl">{profile.name}</h1>
       <p className="hud-value mt-4 text-sm sm:text-base">
         {profile.role} · {profile.stack.join(' · ')}
       </p>

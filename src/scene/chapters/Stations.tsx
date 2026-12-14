@@ -14,49 +14,20 @@ import {
 } from 'three'
 import { projects, stops } from '../../content'
 import { THEME } from '../theme'
-import { frameAt, stationU } from '../track'
+import { stationPlacements } from '../stationPlacement'
 import { Sign } from '../props/Sign'
 import { onionProfile } from '../props/onion'
 import { frondGeometry } from '../props/palm'
-
-/** La estación queda delante-izquierda del tren cuando para (el panel HTML va a la derecha). */
-const AHEAD = 18
-const SIDE = 9
-/**
- * Excepciones por estación. En Barcelona (índice 3) la vía gira fuerte justo después de la
- * parada y vuelve a pasar por donde estaría la estación: con AHEAD 18 la cruzaba en diagonal
- * (el tren atravesaba la tienda). Como la vía tuerce a la izquierda, el hueco libre que se ve
- * desde la cámara queda por delante, a la DERECHA de la vía: ahí la ponemos (side negativo) y
- * la giramos para que mire al tren parado (faceTrain). Medido recorriendo toda la curva: la vía
- * queda a unas 7 unidades del andén y del edificio.
- *
- * En la última estación (AI developer, índice 5) el tren entra hasta el fondo y para cerca de
- * la topera (END_RUN, ver track.ts): el andén va junto al tren, no 18 unidades por delante.
- */
-const PLACEMENT_OVERRIDE: Record<number, { ahead: number; side: number; faceTrain?: boolean }> = {
-  3: { ahead: 26, side: 0, faceTrain: true },
-  5: { ahead: 2, side: SIDE },
-}
 
 /**
  * Coordenadas LOCALES de cada estación:
  *   x = dirección de la vía (hacia donde va el tren)
  *   z = hacia la vía (+) / alejándose de ella (−)
  *   y = arriba
+ * Dónde va cada una (y las excepciones de Barcelona y la última): ver stationPlacement.ts.
  */
 export function Stations() {
-  const placements = useMemo(
-    () =>
-      stops.map((_, i) => {
-        const f = frameAt(stationU[i])
-        const { ahead, side, faceTrain } = PLACEMENT_OVERRIDE[i] ?? { ahead: AHEAD, side: SIDE }
-        const pos = f.p.clone().addScaledVector(f.tan, ahead).addScaledVector(f.left, side)
-        // el eje +z local mira hacia la vía (o, con faceTrain, hacia donde para el tren)
-        const facing = faceTrain ? f.p.clone() : pos.clone().sub(f.left)
-        return { pos, facing }
-      }),
-    [],
-  )
+  const placements = stationPlacements
 
   const scenes: ReactNode[] = [
     <Departure key="departure" />,

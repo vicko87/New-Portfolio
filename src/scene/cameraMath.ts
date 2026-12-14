@@ -33,3 +33,23 @@ export function sway(t: number, k: number, out: Sway = { y: 0, x: 0, roll: 0 }):
 
 /** km/h del HUD → 0..1: el balanceo es máximo a partir de 80 km/h. */
 export const speedFactor = (kmh: number) => Math.min(kmh / 80, 1)
+
+/** Campo de visión vertical normal (grados) y el máximo permitido en pantallas verticales. */
+export const BASE_FOV = 50
+export const MAX_FOV = 80
+
+/**
+ * CAMPO DE VISIÓN SEGÚN LA FORMA DE LA PANTALLA
+ * three.js fija el ángulo VERTICAL (fov); el horizontal sale de la anchura. En un teléfono en
+ * vertical (aspect ≈ 0.46) el ángulo horizontal se queda en ~24°: solo se veía el tren y
+ * las estaciones (a un lado de la vía) quedaban fuera.
+ * Solución: en pantallas más altas que anchas calculamos el fov vertical que da el MISMO ángulo
+ * horizontal que una pantalla cuadrada (50°), con un tope (MAX_FOV) para no deformar.
+ * Fórmula: tan(h/2) = tan(v/2) · aspect  →  v = 2 · atan(tan(h/2) / aspect)
+ */
+export function baseFov(aspect: number): number {
+  if (aspect >= 1) return BASE_FOV
+  const half = (BASE_FOV / 2) * (Math.PI / 180)
+  const v = 2 * Math.atan(Math.tan(half) / aspect) * (180 / Math.PI)
+  return Math.min(v, MAX_FOV)
+}

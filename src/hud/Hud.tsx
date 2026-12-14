@@ -36,10 +36,15 @@ export function Hud() {
       <StationPanel />
       <Gauges />
 
-      <div className="absolute bottom-40 left-4 sm:left-6">
+      {/*
+        En teléfono (< 640 px, "sm" de Tailwind) ocultamos el minimapa y el botón de sonido:
+        no caben y tapaban el panel de texto. `hidden sm:block` = oculto por defecto,
+        visible desde sm hacia arriba (Tailwind es "mobile first").
+      */}
+      <div className="absolute bottom-40 left-4 hidden sm:left-6 sm:block">
         <MiniMap />
       </div>
-      <div className="absolute bottom-10 left-4 sm:left-6">
+      <div className="absolute bottom-10 left-4 hidden sm:left-6 sm:block">
         <SoundToggle />
       </div>
       <Ticker />
